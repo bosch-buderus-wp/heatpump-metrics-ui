@@ -3,7 +3,8 @@
  *
  * Load = electrical heating energy per hour / maximum electrical power of the outdoor unit.
  * A load of 1 means the compressor ran at full speed for the whole hour.
- * Only heating energy is used, so hot water hours do not distort the picture.
+ * Only heating energy is used, and hours in which hot water or the electric heater also ran
+ * (total electricity above heating electricity) are left out, so they do not distort the picture.
  */
 
 /**
@@ -30,6 +31,8 @@ const MIN_INTERVAL_H = 0.75;
 const MAX_INTERVAL_H = 1.25;
 // Below this the compressor was off (standby only); such hours say nothing about partial load.
 const MIN_ELECTRICAL_KW = 0.05;
+// More non-heating electricity than this in an hour means hot water or the electric heater ran too.
+const MAX_NON_HEATING_KWH = 0.05;
 const MAX_REALISTIC_COP = 10;
 const MAX_REALISTIC_LOAD = 1.2;
 
@@ -40,6 +43,7 @@ export interface PartialLoadRow {
   created_at: string | null;
   model_odu: string | null;
   outdoor_temperature_c: number | null;
+  electrical_energy_kwh: number | null;
   electrical_energy_heating_kwh: number | null;
   thermal_energy_heating_kwh: number | null;
 }
@@ -88,6 +92,8 @@ export function computePartialLoadPoints(
       const electrical = row.electrical_energy_heating_kwh;
       const thermal = row.thermal_energy_heating_kwh;
       if (electrical == null || thermal == null) continue;
+      const total = row.electrical_energy_kwh;
+      if (total != null && total - electrical > MAX_NON_HEATING_KWH) continue;
       const electricalPower = electrical / hours;
       if (electricalPower < MIN_ELECTRICAL_KW || thermal <= 0) continue;
 

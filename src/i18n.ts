@@ -277,7 +277,7 @@ const resources = {
       },
       partialLoad: {
         title: "Teillast",
-        info: "Auslastung der Außeneinheit je Stunde (Heizstrom pro Stunde ÷ maximale Leistungsaufnahme) im gewählten Monat. Nur Heizbetrieb, ohne Warmwasser; Stunden ohne Verdichterlauf sind ausgeblendet.",
+        info: "Auslastung der Außeneinheit je Stunde (Heizstrom pro Stunde ÷ maximale Leistungsaufnahme) im gewählten Monat. Nur Heizbetrieb: Stunden mit Warmwasser oder Heizstab und Stunden ohne Verdichterlauf sind ausgeblendet. Hohe Vorlauftemperaturen erhöhen die Stromaufnahme und damit die angezeigte Last.",
         copOverLoad: "AZ über Last",
         loadOverTemperature: "Last über Außentemperatur",
         load: "Last",
@@ -875,7 +875,7 @@ const resources = {
       },
       partialLoad: {
         title: "Partial Load",
-        info: "Hourly load of the outdoor unit (heating electricity per hour ÷ maximum power input) in the selected month. Heating only, without hot water; hours without compressor operation are hidden.",
+        info: "Hourly load of the outdoor unit (heating electricity per hour ÷ maximum power input) in the selected month. Heating only: hours with hot water or the electric heater and hours without compressor operation are hidden. High flow temperatures raise the power input and thus the load shown.",
         copOverLoad: "COP over load",
         loadOverTemperature: "Load over outdoor temperature",
         load: "Load",

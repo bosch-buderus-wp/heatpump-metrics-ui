@@ -18,6 +18,7 @@ function row(time: string, electrical: number | null, thermal: number | null, ex
     created_at: `2026-01-10T${time}:00Z`,
     model_odu: "7",
     outdoor_temperature_c: 2,
+    electrical_energy_kwh: electrical,
     electrical_energy_heating_kwh: electrical,
     thermal_energy_heating_kwh: thermal,
     ...extra,
@@ -46,6 +47,7 @@ describe("computePartialLoadPoints", () => {
         row("05:00", 1, 3, { model_odu: "10" }), // no max power known
         row("06:00", 0.1, 2), // COP 20
         row("07:00", 1, 3),
+        row("08:00", 1, 3, { electrical_energy_kwh: 2.5 }), // hot water in the same hour
       ],
       MAX,
     );

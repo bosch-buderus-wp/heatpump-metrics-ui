@@ -22,7 +22,7 @@ const CHUNK_DAYS = 7;
 const PARALLEL_CHUNKS = 2;
 const MAX_PAGES_PER_CHUNK = 10;
 const COLUMNS =
-  "heating_id,user_id,name,created_at,model_odu,outdoor_temperature_c,electrical_energy_heating_kwh,thermal_energy_heating_kwh";
+  "heating_id,user_id,name,created_at,model_odu,outdoor_temperature_c,electrical_energy_kwh,electrical_energy_heating_kwh,thermal_energy_heating_kwh";
 
 interface FetchResult {
   rows: PartialLoadRow[];
