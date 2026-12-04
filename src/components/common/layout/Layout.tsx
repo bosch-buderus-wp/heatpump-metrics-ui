@@ -76,6 +76,7 @@ export function Layout({ children }: LayoutProps) {
                 </NavLink>
                 <NavLink to={familyPath("/heating-curve", family)}>{t("nav.heatingCurve")}</NavLink>
                 <NavLink to={familyPath("/heating-load", family)}>{t("nav.heatingLoad")}</NavLink>
+                <NavLink to={familyPath("/partial-load", family)}>{t("nav.partialLoad")}</NavLink>
                 <NavLink to={familyPath("/my-account", family)}>{t("nav.myAccount")}</NavLink>
               </nav>
               <div className="actions">

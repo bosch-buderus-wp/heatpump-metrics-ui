@@ -37,6 +37,7 @@ const resources = {
         azEnergyEvaluation: "AZ-Jahresenergie",
         heatingCurve: "Heizkurve",
         heatingLoad: "Heizlast",
+        partialLoad: "Teillast",
         myAccount: "Mein Konto",
         login: "Anmelden",
         logout: "Abmelden",
@@ -273,6 +274,24 @@ const resources = {
         predictedFlowTooltip: "Vorhergesagte Vorlauftemperatur basierend auf der Regressionskurve",
         myRegressionCurve: "Meine Heizkurve",
         regressionCurve: "Durchschnittliche Heizkurve",
+      },
+      partialLoad: {
+        title: "Teillast",
+        info: "Auslastung der Außeneinheit je Stunde (Heizstrom pro Stunde ÷ maximale Leistungsaufnahme) im gewählten Monat. Nur Heizbetrieb, ohne Warmwasser; Stunden ohne Verdichterlauf sind ausgeblendet.",
+        copOverLoad: "AZ über Last",
+        loadOverTemperature: "Last über Außentemperatur",
+        load: "Last",
+        loadAxis: "Last (1 = Volllast)",
+        loadPercentAxis: "Last (%)",
+        colorByTemperature:
+          "Farbe: Außentemperatur. Viele Punkte unter 0,1 deuten auf Takten (überdimensioniert), viele über 0,9 auf eine zu kleine Wärmepumpe.",
+        colorByCop: "Farbe: Arbeitszahl Heizung.",
+        onlyMine: "Nur meine Anlage",
+        summary:
+          "{{hours}} Stunden aus {{systems}} Anlagen. Ausgewertet werden Außeneinheiten mit bekannter maximaler Leistungsaufnahme: {{units}}.",
+        truncated: "Es wurden nicht alle Messwerte geladen.",
+        noMaxPower:
+          "Für diese Modellfamilie ist noch keine maximale Leistungsaufnahme der Außeneinheiten hinterlegt.",
       },
       heatingLoad: {
         title: "Heizlastschätzung",
@@ -590,6 +609,7 @@ const resources = {
         azEnergyEvaluation: "COP-Yearly Energy",
         heatingCurve: "Heating Curve",
         heatingLoad: "Heating Load",
+        partialLoad: "Partial Load",
         myAccount: "My Account",
         login: "Login",
         logout: "Logout",
@@ -852,6 +872,24 @@ const resources = {
         azHeating: "COP (heating)",
         infoRls:
           "Public data requires appropriate RLS policies in the database. If missing, you may see no data here.",
+      },
+      partialLoad: {
+        title: "Partial Load",
+        info: "Hourly load of the outdoor unit (heating electricity per hour ÷ maximum power input) in the selected month. Heating only, without hot water; hours without compressor operation are hidden.",
+        copOverLoad: "COP over load",
+        loadOverTemperature: "Load over outdoor temperature",
+        load: "Load",
+        loadAxis: "Load (1 = full load)",
+        loadPercentAxis: "Load (%)",
+        colorByTemperature:
+          "Color: outdoor temperature. Many points below 0.1 indicate cycling (oversized), many above 0.9 an undersized heat pump.",
+        colorByCop: "Color: heating COP.",
+        onlyMine: "Only my system",
+        summary:
+          "{{hours}} hours from {{systems}} systems. Only outdoor units with a known maximum power input are evaluated: {{units}}.",
+        truncated: "Not all measurements were loaded.",
+        noMaxPower:
+          "No maximum power input of the outdoor units is known for this model family yet.",
       },
       heatingLoad: {
         title: "Heating load estimate",
