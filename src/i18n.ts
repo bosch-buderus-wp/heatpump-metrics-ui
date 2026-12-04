@@ -286,7 +286,10 @@ const resources = {
         colorByTemperature:
           "Farbe: Außentemperatur. Viele Punkte unter 0,1 deuten auf Takten (überdimensioniert), viele über 0,9 auf eine zu kleine Wärmepumpe.",
         colorByCop: "Farbe: Arbeitszahl Heizung.",
-        onlyMine: "Nur meine Anlage",
+        selectSystem:
+          "Eine Anlage in der Tabelle anklicken, um nur sie zu sehen. Ein Tabellenfilter (z. B. Wärmeverteilung) schränkt das Diagramm ebenfalls ein.",
+        selected: "Anlage: {{name}}",
+        showAll: "Alle Anlagen",
         summary:
           "{{hours}} Stunden aus {{systems}} Anlagen. Ausgewertet werden Außeneinheiten mit bekannter maximaler Leistungsaufnahme: {{units}}.",
         truncated: "Es wurden nicht alle Messwerte geladen.",
@@ -884,7 +887,10 @@ const resources = {
         colorByTemperature:
           "Color: outdoor temperature. Many points below 0.1 indicate cycling (oversized), many above 0.9 an undersized heat pump.",
         colorByCop: "Color: heating COP.",
-        onlyMine: "Only my system",
+        selectSystem:
+          "Click a system in the table to see only that one. A table filter (e.g. heat distribution) also limits the chart.",
+        selected: "System: {{name}}",
+        showAll: "All systems",
         summary:
           "{{hours}} hours from {{systems}} systems. Only outdoor units with a known maximum power input are evaluated: {{units}}.",
         truncated: "Not all measurements were loaded.",

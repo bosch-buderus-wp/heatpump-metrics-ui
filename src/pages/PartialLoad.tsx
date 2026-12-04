@@ -1,10 +1,11 @@
+import type { GridFilterModel } from "@mui/x-data-grid";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PartialLoadChart } from "../components/common/charts/PartialLoadChart";
+import { DataGridWrapper } from "../components/common/data-grid";
 import { PageLayout } from "../components/common/layout";
-import { useSession } from "../components/common/layout/Layout";
 import { MonthYearPicker } from "../components/form";
 import { useModelFamily } from "../hooks/useModelFamily";
 import {
@@ -14,6 +15,8 @@ import {
   type PartialLoadRow,
 } from "../lib/partialLoad";
 import { supabase } from "../lib/supabaseClient";
+import { getBaseSystemColumns } from "../lib/tableHelpers";
+import type { HeatingSystemWithLocation } from "../types/database.types";
 
 // The API returns at most 2500 rows per request. The view is expensive, so the month is
 // loaded in weekly chunks, two at a time (more parallel requests run into the statement timeout).
@@ -85,39 +88,67 @@ async function fetchMonth(
   };
 }
 
+type SystemRow = HeatingSystemWithLocation & { heating_id: string };
+
+async function fetchSystems(family: string, outdoorUnits: string[]): Promise<SystemRow[]> {
+  const rows: SystemRow[] = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("heating_systems_with_location_view")
+      .select("*")
+      .eq("model_family_id", family)
+      // biome-ignore lint/suspicious/noExplicitAny: enum values are checked by the max-power table
+      .in("model_odu", outdoorUnits as any)
+      .order("heating_id")
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []).filter((row): row is SystemRow => row.heating_id != null));
+    if ((data ?? []).length < PAGE_SIZE) return rows;
+  }
+}
+
 export default function PartialLoad() {
   const { family } = useModelFamily();
-  const { session } = useSession();
   const { t } = useTranslation();
   const [month, setMonth] = useState(Number(dayjs().format("M")));
   const [year, setYear] = useState(Number(dayjs().format("YYYY")));
-  const [onlyMine, setOnlyMine] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filterModel, setFilterModel] = useState<GridFilterModel | undefined>(undefined);
+  const [visibleSystems, setVisibleSystems] = useState<SystemRow[] | null>(null);
+  const columns = useMemo(() => getBaseSystemColumns(t), [t]);
 
   const outdoorUnits = useMemo(() => knownOutdoorUnits(family), [family]);
-  const currentUserId = session?.user?.id ?? null;
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["partial-load", family, month, year],
     queryFn: () => fetchMonth(family, outdoorUnits, month, year),
     enabled: outdoorUnits.length > 0,
   });
+  const systems = useQuery({
+    queryKey: ["partial-load-systems", family],
+    queryFn: () => fetchSystems(family, outdoorUnits),
+    enabled: outdoorUnits.length > 0,
+  });
+  const selectedSystem = (systems.data ?? []).find((row) => row.heating_id === selectedId);
 
   const allPoints = useMemo(
     () => computePartialLoadPoints(data?.rows ?? [], maxPowerTableForFamily(family)),
     [data, family],
   );
-  const points = useMemo(
-    () =>
-      onlyMine && currentUserId ? allPoints.filter((p) => p.user_id === currentUserId) : allPoints,
-    [allPoints, onlyMine, currentUserId],
-  );
+  // A selected system wins; otherwise the table filter (e.g. heat distribution) limits the systems.
+  const points = useMemo(() => {
+    if (selectedId) return allPoints.filter((p) => p.heating_id === selectedId);
+    if (!visibleSystems || visibleSystems.length === (systems.data ?? []).length) return allPoints;
+    const ids = new Set(visibleSystems.map((row) => row.heating_id));
+    return allPoints.filter((p) => ids.has(p.heating_id));
+  }, [allPoints, selectedId, visibleSystems, systems.data]);
   const systemCount = useMemo(() => new Set(points.map((p) => p.heating_id)).size, [points]);
 
   return (
     <PageLayout
       titleKey="partialLoad.title"
       infoKey="partialLoad.info"
-      error={error}
+      error={error ?? systems.error}
       isLoading={isLoading}
       chartControls={
         <div className="filter-container">
@@ -129,15 +160,17 @@ export default function PartialLoad() {
               setYear(y);
             }}
           />
-          {currentUserId && (
-            <label className="flex-center-gap-sm">
-              <input
-                type="checkbox"
-                checked={onlyMine}
-                onChange={(e) => setOnlyMine(e.target.checked)}
-              />
-              {t("partialLoad.onlyMine")}
-            </label>
+          {selectedSystem && (
+            <div className="flex-center-gap-sm">
+              <span>
+                {t("partialLoad.selected", {
+                  name: selectedSystem.name || t("systems.unnamedSystem"),
+                })}
+              </span>
+              <button type="button" className="btn" onClick={() => setSelectedId(null)}>
+                {t("partialLoad.showAll")}
+              </button>
+            </div>
           )}
         </div>
       }
@@ -152,14 +185,39 @@ export default function PartialLoad() {
       }
     >
       {outdoorUnits.length > 0 && (
-        <p className="muted">
-          {t("partialLoad.summary", {
-            hours: points.length,
-            systems: systemCount,
-            units: outdoorUnits.map((odu) => `${odu} kW`).join(", "),
-          })}
-          {data?.truncated ? ` ${t("partialLoad.truncated")}` : ""}
-        </p>
+        <>
+          <p className="muted">
+            {t("partialLoad.summary", {
+              hours: points.length,
+              systems: systemCount,
+              units: outdoorUnits.map((odu) => `${odu} kW`).join(", "),
+            })}
+            {data?.truncated ? ` ${t("partialLoad.truncated")}` : ""}
+          </p>
+          <p className="muted">{t("partialLoad.selectSystem")}</p>
+          <DataGridWrapper
+            rows={systems.data ?? []}
+            columns={columns}
+            loading={systems.isLoading}
+            getRowId={(row) => row.heating_id}
+            activeFilterModel={filterModel}
+            onFilterModelChange={setFilterModel}
+            onFilterChange={setVisibleSystems}
+            selectedRowId={selectedId}
+            onSelectRow={(row) => setSelectedId(row.heating_id)}
+            columnVisibilityModel={{
+              user_id: false,
+              sw_idu: false,
+              sw_odu: false,
+              building_construction_year: false,
+              building_type: false,
+              building_energy_standard: false,
+              used_for_heating: false,
+              used_for_dhw: false,
+              used_for_cooling: false,
+            }}
+          />
+        </>
       )}
     </PageLayout>
   );
