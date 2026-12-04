@@ -17,6 +17,7 @@ import MyAccount from "./pages/MyAccount";
 import Privacy from "./pages/Privacy";
 import Systems from "./pages/Systems";
 import Terms from "./pages/Terms";
+import Utilization from "./pages/Utilization";
 import Yearly from "./pages/Yearly";
 
 export default function App() {
@@ -44,6 +45,7 @@ function FamilyApp() {
         <Route path="/az-energy-evaluation" element={<AzEnergyEvaluation />} />
         <Route path="/heating-curve" element={<HeatingCurve />} />
         <Route path="/heating-load" element={<HeatingLoad />} />
+        <Route path="/utilization" element={<Utilization />} />
         <Route path="/login" element={<Login />} />
         <Route path="/my-account" element={<MyAccount />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
