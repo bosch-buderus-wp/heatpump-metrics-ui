@@ -37,7 +37,7 @@ const resources = {
         azEnergyEvaluation: "AZ-Jahresenergie",
         heatingCurve: "Heizkurve",
         heatingLoad: "Heizlast",
-        partialLoad: "Teillast",
+        utilization: "Auslastung",
         myAccount: "Mein Konto",
         login: "Anmelden",
         logout: "Abmelden",
@@ -275,8 +275,8 @@ const resources = {
         myRegressionCurve: "Meine Heizkurve",
         regressionCurve: "Durchschnittliche Heizkurve",
       },
-      partialLoad: {
-        title: "Teillast",
+      utilization: {
+        title: "Auslastung",
         info: "Auslastung der Außeneinheit je Stunde (Heizstrom pro Stunde ÷ maximale Leistungsaufnahme) im gewählten Monat. Nur Heizbetrieb: Stunden mit Warmwasser oder Heizstab und Stunden ohne Verdichterlauf sind ausgeblendet. Hohe Vorlauftemperaturen erhöhen die Stromaufnahme und damit die angezeigte Last.",
         copOverLoad: "AZ über Last",
         loadOverTemperature: "Last über Außentemperatur",
@@ -612,7 +612,7 @@ const resources = {
         azEnergyEvaluation: "COP-Yearly Energy",
         heatingCurve: "Heating Curve",
         heatingLoad: "Heating Load",
-        partialLoad: "Partial Load",
+        utilization: "Load",
         myAccount: "My Account",
         login: "Login",
         logout: "Logout",
@@ -876,8 +876,8 @@ const resources = {
         infoRls:
           "Public data requires appropriate RLS policies in the database. If missing, you may see no data here.",
       },
-      partialLoad: {
-        title: "Partial Load",
+      utilization: {
+        title: "Load",
         info: "Hourly load of the outdoor unit (heating electricity per hour ÷ maximum power input) in the selected month. Heating only: hours with hot water or the electric heater and hours without compressor operation are hidden. High flow temperatures raise the power input and thus the load shown.",
         copOverLoad: "COP over load",
         loadOverTemperature: "Load over outdoor temperature",

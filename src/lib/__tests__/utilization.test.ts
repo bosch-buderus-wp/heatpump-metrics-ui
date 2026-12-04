@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   bandIndex,
   COP_BANDS,
-  computePartialLoadPoints,
+  computeUtilizationPoints,
   knownOutdoorUnits,
   OUTDOOR_TEMPERATURE_BANDS,
-  type PartialLoadRow,
-} from "../partialLoad";
+  type UtilizationRow,
+} from "../utilization";
 
 const MAX = { "7": 2.9 };
 
@@ -22,12 +22,12 @@ function row(time: string, electrical: number | null, thermal: number | null, ex
     electrical_energy_heating_kwh: electrical,
     thermal_energy_heating_kwh: thermal,
     ...extra,
-  } as PartialLoadRow;
+  } as UtilizationRow;
 }
 
-describe("computePartialLoadPoints", () => {
+describe("computeUtilizationPoints", () => {
   it("computes load and COP per hour and skips the first row of a system", () => {
-    const points = computePartialLoadPoints(
+    const points = computeUtilizationPoints(
       [row("02:00", 1.45, 5.8), row("00:00", 9, 9), row("01:00", 2.9, 8.7)],
       MAX,
     );
@@ -39,7 +39,7 @@ describe("computePartialLoadPoints", () => {
   });
 
   it("skips gaps, standby hours, unknown outdoor units and unrealistic values", () => {
-    const points = computePartialLoadPoints(
+    const points = computeUtilizationPoints(
       [
         row("00:00", 1, 3),
         row("03:00", 1, 3), // 3 h gap
@@ -55,7 +55,7 @@ describe("computePartialLoadPoints", () => {
   });
 
   it("uses each system's own previous measurement for the interval", () => {
-    const points = computePartialLoadPoints(
+    const points = computeUtilizationPoints(
       [
         row("00:00", 1, 3),
         row("00:30", 1, 3, { heating_id: "b" }),

@@ -1,5 +1,5 @@
 /**
- * Partial load of the outdoor unit, derived from hourly measurement deltas.
+ * Load (utilization) of the outdoor unit, derived from hourly measurement deltas.
  *
  * Load = electrical heating energy per hour / maximum electrical power of the outdoor unit.
  * A load of 1 means the compressor ran at full speed for the whole hour.
@@ -29,14 +29,14 @@ export function knownOutdoorUnits(family: string): string[] {
 // A delta is only used if it covers roughly one hour.
 const MIN_INTERVAL_H = 0.75;
 const MAX_INTERVAL_H = 1.25;
-// Below this the compressor was off (standby only); such hours say nothing about partial load.
+// Below this the compressor was off (standby only); such hours say nothing about the load.
 const MIN_ELECTRICAL_KW = 0.05;
 // More non-heating electricity than this in an hour means hot water or the electric heater ran too.
 const MAX_NON_HEATING_KWH = 0.05;
 const MAX_REALISTIC_COP = 10;
 const MAX_REALISTIC_LOAD = 1.2;
 
-export interface PartialLoadRow {
+export interface UtilizationRow {
   heating_id: string | null;
   user_id: string | null;
   name: string | null;
@@ -48,7 +48,7 @@ export interface PartialLoadRow {
   thermal_energy_heating_kwh: number | null;
 }
 
-export interface PartialLoadPoint {
+export interface UtilizationPoint {
   heating_id: string;
   user_id: string | null;
   name: string | null;
@@ -64,11 +64,11 @@ export interface PartialLoadPoint {
  * is taken from the previous row of the same system. The first row of each system is
  * skipped because its interval is unknown.
  */
-export function computePartialLoadPoints(
-  rows: PartialLoadRow[],
+export function computeUtilizationPoints(
+  rows: UtilizationRow[],
   maxPowerByOdu: Partial<Record<string, number>>,
-): PartialLoadPoint[] {
-  const bySystem = new Map<string, PartialLoadRow[]>();
+): UtilizationPoint[] {
+  const bySystem = new Map<string, UtilizationRow[]>();
   for (const row of rows) {
     if (!row.heating_id || !row.created_at) continue;
     const list = bySystem.get(row.heating_id);
@@ -76,7 +76,7 @@ export function computePartialLoadPoints(
     else bySystem.set(row.heating_id, [row]);
   }
 
-  const points: PartialLoadPoint[] = [];
+  const points: UtilizationPoint[] = [];
   for (const [heatingId, list] of bySystem) {
     list.sort((a, b) => Date.parse(a.created_at as string) - Date.parse(b.created_at as string));
     for (let i = 1; i < list.length; i++) {

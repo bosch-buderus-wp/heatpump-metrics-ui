@@ -3,19 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { PartialLoadChart } from "../components/common/charts/PartialLoadChart";
+import { UtilizationChart } from "../components/common/charts/UtilizationChart";
 import { DataGridWrapper } from "../components/common/data-grid";
 import { PageLayout } from "../components/common/layout";
 import { MonthYearPicker } from "../components/form";
 import { useModelFamily } from "../hooks/useModelFamily";
-import {
-  computePartialLoadPoints,
-  knownOutdoorUnits,
-  maxPowerTableForFamily,
-  type PartialLoadRow,
-} from "../lib/partialLoad";
 import { supabase } from "../lib/supabaseClient";
 import { getBaseSystemColumns } from "../lib/tableHelpers";
+import {
+  computeUtilizationPoints,
+  knownOutdoorUnits,
+  maxPowerTableForFamily,
+  type UtilizationRow,
+} from "../lib/utilization";
 import type { HeatingSystemWithLocation } from "../types/database.types";
 
 // The API returns at most 2500 rows per request. The view is expensive, so the month is
@@ -28,7 +28,7 @@ const COLUMNS =
   "heating_id,user_id,name,created_at,model_odu,outdoor_temperature_c,electrical_energy_kwh,electrical_energy_heating_kwh,thermal_energy_heating_kwh";
 
 interface FetchResult {
-  rows: PartialLoadRow[];
+  rows: UtilizationRow[];
   truncated: boolean;
 }
 
@@ -38,7 +38,7 @@ async function fetchChunk(
   from: dayjs.Dayjs,
   to: dayjs.Dayjs,
 ): Promise<FetchResult> {
-  const rows: PartialLoadRow[] = [];
+  const rows: UtilizationRow[] = [];
   for (let page = 0; page < MAX_PAGES_PER_CHUNK; page++) {
     const offset = page * PAGE_SIZE;
     const { data, error } = await supabase
@@ -53,7 +53,7 @@ async function fetchChunk(
       .order("id")
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) throw error;
-    rows.push(...((data ?? []) as PartialLoadRow[]));
+    rows.push(...((data ?? []) as UtilizationRow[]));
     if ((data ?? []).length < PAGE_SIZE) return { rows, truncated: false };
   }
   return { rows, truncated: true };
@@ -107,7 +107,7 @@ async function fetchSystems(family: string, outdoorUnits: string[]): Promise<Sys
   }
 }
 
-export default function PartialLoad() {
+export default function Utilization() {
   const { family } = useModelFamily();
   const { t } = useTranslation();
   const [month, setMonth] = useState(Number(dayjs().format("M")));
@@ -120,19 +120,19 @@ export default function PartialLoad() {
   const outdoorUnits = useMemo(() => knownOutdoorUnits(family), [family]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["partial-load", family, month, year],
+    queryKey: ["utilization", family, month, year],
     queryFn: () => fetchMonth(family, outdoorUnits, month, year),
     enabled: outdoorUnits.length > 0,
   });
   const systems = useQuery({
-    queryKey: ["partial-load-systems", family],
+    queryKey: ["utilization-systems", family],
     queryFn: () => fetchSystems(family, outdoorUnits),
     enabled: outdoorUnits.length > 0,
   });
   const selectedSystem = (systems.data ?? []).find((row) => row.heating_id === selectedId);
 
   const allPoints = useMemo(
-    () => computePartialLoadPoints(data?.rows ?? [], maxPowerTableForFamily(family)),
+    () => computeUtilizationPoints(data?.rows ?? [], maxPowerTableForFamily(family)),
     [data, family],
   );
   // A selected system wins; otherwise the table filter (e.g. heat distribution) limits the systems.
@@ -146,8 +146,8 @@ export default function PartialLoad() {
 
   return (
     <PageLayout
-      titleKey="partialLoad.title"
-      infoKey="partialLoad.info"
+      titleKey="utilization.title"
+      infoKey="utilization.info"
       error={error ?? systems.error}
       isLoading={isLoading}
       chartControls={
@@ -163,12 +163,12 @@ export default function PartialLoad() {
           {selectedSystem && (
             <div className="flex-center-gap-sm">
               <span>
-                {t("partialLoad.selected", {
+                {t("utilization.selected", {
                   name: selectedSystem.name || t("systems.unnamedSystem"),
                 })}
               </span>
               <button type="button" className="btn" onClick={() => setSelectedId(null)}>
-                {t("partialLoad.showAll")}
+                {t("utilization.showAll")}
               </button>
             </div>
           )}
@@ -177,24 +177,24 @@ export default function PartialLoad() {
       chart={
         outdoorUnits.length === 0 ? (
           <div className="chart-no-data-card card">
-            <p className="muted">{t("partialLoad.noMaxPower")}</p>
+            <p className="muted">{t("utilization.noMaxPower")}</p>
           </div>
         ) : (
-          <PartialLoadChart points={points} />
+          <UtilizationChart points={points} />
         )
       }
     >
       {outdoorUnits.length > 0 && (
         <>
           <p className="muted">
-            {t("partialLoad.summary", {
+            {t("utilization.summary", {
               hours: points.length,
               systems: systemCount,
               units: outdoorUnits.map((odu) => `${odu} kW`).join(", "),
             })}
-            {data?.truncated ? ` ${t("partialLoad.truncated")}` : ""}
+            {data?.truncated ? ` ${t("utilization.truncated")}` : ""}
           </p>
-          <p className="muted">{t("partialLoad.selectSystem")}</p>
+          <p className="muted">{t("utilization.selectSystem")}</p>
           <DataGridWrapper
             rows={systems.data ?? []}
             columns={columns}

@@ -8,26 +8,26 @@ import {
   COP_BANDS,
   type ColorBand,
   OUTDOOR_TEMPERATURE_BANDS,
-  type PartialLoadPoint,
-} from "../../../lib/partialLoad";
+  type UtilizationPoint,
+} from "../../../lib/utilization";
 import { ChartUtilityFrame } from "../layout/ChartUtilityFrame";
 
-export type PartialLoadChartMode = "copOverLoad" | "loadOverTemperature";
+export type UtilizationChartMode = "copOverLoad" | "loadOverTemperature";
 
 interface PointData {
   x: number;
   y: number;
-  point: PartialLoadPoint;
+  point: UtilizationPoint;
 }
 
-interface PartialLoadChartProps {
-  points: PartialLoadPoint[];
+interface UtilizationChartProps {
+  points: UtilizationPoint[];
 }
 
 /** Groups points into one series per color band, so each band gets its own color and legend entry. */
 function toSeries(
-  points: PartialLoadPoint[],
-  mode: PartialLoadChartMode,
+  points: UtilizationPoint[],
+  mode: UtilizationChartMode,
   bands: ColorBand[],
 ): { id: string; data: PointData[] }[] {
   const series = bands.map((band) => ({ id: band.id, data: [] as PointData[] }));
@@ -44,10 +44,10 @@ function toSeries(
   return series.filter((serie) => serie.data.length > 0);
 }
 
-export function PartialLoadChart({ points }: PartialLoadChartProps) {
+export function UtilizationChart({ points }: UtilizationChartProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n?.resolvedLanguage || i18n?.language || "de";
-  const [mode, setMode] = useState<PartialLoadChartMode>("copOverLoad");
+  const [mode, setMode] = useState<UtilizationChartMode>("copOverLoad");
 
   const bands = mode === "copOverLoad" ? OUTDOOR_TEMPERATURE_BANDS : COP_BANDS;
   const series = useMemo(() => toSeries(points, mode, bands), [points, mode, bands]);
@@ -71,13 +71,13 @@ export function PartialLoadChart({ points }: PartialLoadChartProps) {
             onClick={() => setMode("copOverLoad")}
             variant={isCopOverLoad ? "contained" : "outlined"}
           >
-            {t("partialLoad.copOverLoad")}
+            {t("utilization.copOverLoad")}
           </Button>
           <Button
             onClick={() => setMode("loadOverTemperature")}
             variant={isCopOverLoad ? "outlined" : "contained"}
           >
-            {t("partialLoad.loadOverTemperature")}
+            {t("utilization.loadOverTemperature")}
           </Button>
         </ButtonGroup>
       </div>
@@ -103,14 +103,14 @@ export function PartialLoadChart({ points }: PartialLoadChartProps) {
           axisBottom={{
             tickSize: 5,
             tickPadding: 5,
-            legend: isCopOverLoad ? t("partialLoad.loadAxis") : t("common.outdoorTemperature"),
+            legend: isCopOverLoad ? t("utilization.loadAxis") : t("common.outdoorTemperature"),
             legendPosition: "middle",
             legendOffset: 36,
           }}
           axisLeft={{
             tickSize: 5,
             tickPadding: 5,
-            legend: isCopOverLoad ? t("charts.azValue") : t("partialLoad.loadPercentAxis"),
+            legend: isCopOverLoad ? t("charts.azValue") : t("utilization.loadPercentAxis"),
             legendPosition: "middle",
             legendOffset: -45,
           }}
@@ -130,7 +130,7 @@ export function PartialLoadChart({ points }: PartialLoadChartProps) {
                 </div>
                 <div className="chart-tooltip-item">
                   <span className="chart-tooltip-text">
-                    {t("partialLoad.load")}: <strong>{Math.round(point.load * 100)} %</strong>
+                    {t("utilization.load")}: <strong>{Math.round(point.load * 100)} %</strong>
                   </span>
                 </div>
                 <div className="chart-tooltip-item">
@@ -167,7 +167,7 @@ export function PartialLoadChart({ points }: PartialLoadChartProps) {
         />
       </ChartUtilityFrame>
       <p className="muted">
-        {isCopOverLoad ? t("partialLoad.colorByTemperature") : t("partialLoad.colorByCop")}
+        {isCopOverLoad ? t("utilization.colorByTemperature") : t("utilization.colorByCop")}
       </p>
     </>
   );
