@@ -152,10 +152,8 @@ export default function Daily() {
   }, [displayData]);
 
   // Comparison mode hook - handles all filter logic
-  const { comparisonMode, comparisonGroupsForChart, dataGridComparisonProps } = useComparisonMode(
-    sortedData,
-    filterValueResolver,
-  );
+  const { comparisonMode, comparisonGroupsForChart, filterGroup2, dataGridComparisonProps } =
+    useComparisonMode(sortedData, filterValueResolver);
 
   // Filter out unrealistic data for charts (hourly data)
   const realisticDataForChart = useMemo(
@@ -288,6 +286,7 @@ export default function Daily() {
         columnVisibilityModel={commonHiddenColumns}
         onFilterChange={handleFilterChange}
         {...dataGridComparisonProps}
+        comparisonFilterModel={filterGroup2}
         onDeleteRow={handleDeleteClick}
         deleteDisabled={deleteMutation.isPending}
       />

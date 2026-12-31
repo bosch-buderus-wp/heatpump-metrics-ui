@@ -164,10 +164,8 @@ export default function Yearly() {
   );
 
   // Comparison mode hook - handles all filter logic
-  const { comparisonMode, comparisonGroupsForChart, dataGridComparisonProps } = useComparisonMode(
-    completeDataFilteredData,
-    filterValueResolver,
-  );
+  const { comparisonMode, comparisonGroupsForChart, filterGroup2, dataGridComparisonProps } =
+    useComparisonMode(completeDataFilteredData, filterValueResolver);
 
   // Get the data to use for histogram (filtered if available)
   const histogramDataSource = useMemo(() => {
@@ -225,6 +223,7 @@ export default function Yearly() {
         columnVisibilityModel={commonHiddenColumns}
         onFilterChange={handleFilterChange}
         {...dataGridComparisonProps}
+        comparisonFilterModel={filterGroup2}
       />
     </PageLayout>
   );

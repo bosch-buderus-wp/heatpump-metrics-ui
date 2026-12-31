@@ -19,6 +19,7 @@ interface DataGridWrapperProps<T = Record<string, unknown>> {
   onFilterChange?: (filteredData: T[]) => void;
   // Comparison mode props
   comparisonMode?: boolean;
+  comparisonFilterModel?: GridFilterModel;
   activeGroup?: 1 | 2;
   activeFilterModel?: GridFilterModel;
   filterGroup1Count?: number;
@@ -42,11 +43,13 @@ export function DataGridWrapper<T = Record<string, unknown>>({
   columnVisibilityModel,
   onFilterChange,
   comparisonMode = false,
+  comparisonFilterModel,
   activeGroup = 1,
   activeFilterModel,
   filterGroup1Count = 0,
   filterGroup2Count = 0,
   onFilterModelChange: onFilterModelChangeFromProps,
+  onUpdateFilterGroup,
   onSetActiveGroup,
   onClearFilterGroup2,
   onDeleteRow,
@@ -237,6 +240,11 @@ export function DataGridWrapper<T = Record<string, unknown>>({
               onFilterGroup2Click: handleFilterGroup2Click,
               onClearFilterGroup2,
               columns: columnsWithActions,
+              comparisonFilterModel,
+              onComparisonFilterChange: (model: GridFilterModel) => {
+                onUpdateFilterGroup?.(2, model);
+                onSetActiveGroup?.(countActiveFilterItems(model) ? 2 : 1);
+              },
               filterModel: currentFilterModel,
               onFilterModelChange: handleFilterChange,
               // biome-ignore lint/suspicious/noExplicitAny: Custom comparison props not in MUI's type definition

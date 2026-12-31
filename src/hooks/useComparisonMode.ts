@@ -124,6 +124,7 @@ export function useComparisonMode<T extends Record<string, unknown>>(
     comparisonMode,
     comparisonGroupsForChart,
     filteredDataForChart,
+    filterGroup2,
     activeFilterModel,
     dataGridComparisonProps,
     applyFiltersToData,

@@ -38,6 +38,7 @@ interface DataGridToolbarInternalProps {
   userId?: string | null;
   // Comparison mode props
   comparisonMode?: boolean;
+  comparisonFilterModel?: GridFilterModel;
   activeGroup?: 1 | 2;
   filterGroup1Count?: number;
   filterGroup2Count?: number;
@@ -45,6 +46,7 @@ interface DataGridToolbarInternalProps {
   onFilterGroup2Click?: () => void;
   onClearFilterGroup2?: () => void;
   columns?: GridColDef[];
+  onComparisonFilterChange?: (model: GridFilterModel) => void;
   filterModel?: GridFilterModel;
   onFilterModelChange?: (model: GridFilterModel) => void;
 }
@@ -83,6 +85,7 @@ const StyledTextField = styled(TextField)<{
 function DataGridToolbarInternal({
   userId,
   comparisonMode = false,
+  comparisonFilterModel,
   activeGroup = 1,
   filterGroup1Count = 0,
   filterGroup2Count = 0,
@@ -90,6 +93,7 @@ function DataGridToolbarInternal({
   onFilterGroup2Click,
   onClearFilterGroup2,
   columns = [],
+  onComparisonFilterChange,
   filterModel = { items: [] },
   onFilterModelChange,
 }: DataGridToolbarInternalProps) {
@@ -97,33 +101,28 @@ function DataGridToolbarInternal({
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
-  const isFiltered = filterModel.items.some(
+  const targetModel = comparisonFilterModel ?? filterModel;
+  const isFiltered = targetModel.items.some(
     (item) => item.field === "user_id" && item.value === userId,
   );
+  const userFilterLabel = comparisonFilterModel
+    ? t(isFiltered ? "toolbar.removeMySystemsFilter" : "toolbar.compareMySystems")
+    : t(isFiltered ? "toolbar.showAllSystems" : "toolbar.showMySystems");
 
   const handleToggleUserFilter = () => {
     if (!userId) return;
 
-    if (isFiltered) {
-      const newItems = filterModel.items.filter((item) => item.field !== "user_id");
-      onFilterModelChange?.({
-        ...filterModel,
-        items: newItems,
-      });
-    } else {
-      onFilterModelChange?.({
-        ...filterModel,
-        items: [
-          ...filterModel.items,
-          {
-            id: `user-${activeGroup}`,
-            field: "user_id",
-            operator: "equals",
-            value: userId,
-          },
-        ],
+    const update = comparisonFilterModel ? onComparisonFilterChange : onFilterModelChange;
+    const items = targetModel.items.filter((item) => item.field !== "user_id");
+    if (!isFiltered) {
+      items.push({
+        id: `user-${comparisonFilterModel ? 2 : activeGroup}`,
+        field: "user_id",
+        operator: "equals",
+        value: userId,
       });
     }
+    update?.({ ...targetModel, items });
   };
 
   return (
@@ -246,7 +245,7 @@ function DataGridToolbarInternal({
       {userId && (
         <>
           <Divider orientation="vertical" variant="middle" flexItem sx={{ mx: 0.5 }} />
-          <Tooltip title={isFiltered ? t("toolbar.showAllSystems") : t("toolbar.showMySystems")}>
+          <Tooltip title={userFilterLabel}>
             <ToolbarButton onClick={handleToggleUserFilter}>
               <Badge variant="dot" color="primary" invisible={!isFiltered}>
                 <PersonIcon
