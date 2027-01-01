@@ -5,10 +5,10 @@ import {
   type YearlyEnergyScatterDataPoint,
 } from "../AzYearlyEnergyScatterChart";
 
-let capturedScatterProps: any;
+let capturedScatterProps: { data: Array<{ id: string; data: YearlyEnergyScatterDataPoint[] }> };
 
 vi.mock("@nivo/scatterplot", () => ({
-  ResponsiveScatterPlot: (props: unknown) => {
+  ResponsiveScatterPlot: (props: typeof capturedScatterProps) => {
     capturedScatterProps = props;
     return <div data-testid="nivo-scatter" />;
   },
@@ -39,7 +39,7 @@ vi.mock("react-i18next", () => ({
 
 describe("AzYearlyEnergyScatterChart", () => {
   beforeEach(() => {
-    capturedScatterProps = undefined;
+    capturedScatterProps = { data: [] };
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-02-19T12:00:00Z"));
@@ -54,23 +54,24 @@ describe("AzYearlyEnergyScatterChart", () => {
       {
         heating_id: "my-system",
         user_id: "user-1",
-        year: 2026,
-        month: 1,
-        heated_area_m2: 100,
-        thermal_energy_heating_kwh: 1200,
-        electrical_energy_heating_kwh: 400,
+        year: 2025,
+        x: 12,
+        y: 3,
+        coverage: 1,
+        monthCount: 12,
+        extrapolated: false,
       },
       {
         heating_id: "other-system",
         user_id: "user-2",
-        year: 2026,
-        month: 1,
-        heated_area_m2: 100,
-        thermal_energy_heating_kwh: 900,
-        electrical_energy_heating_kwh: 300,
+        year: 2025,
+        x: 9,
+        y: 3,
+        coverage: 0.6,
+        monthCount: 5,
+        extrapolated: true,
       },
     ];
-
     render(<AzYearlyEnergyScatterChart data={data} currentUserId="user-1" />);
 
     expect(screen.getByTestId("nivo-scatter")).toBeInTheDocument();
@@ -86,58 +87,8 @@ describe("AzYearlyEnergyScatterChart", () => {
     expect(baseSeries?.data).toHaveLength(1);
   });
 
-  it("excludes rows from the current month before generating scatter series", () => {
-    const data: YearlyEnergyScatterDataPoint[] = [
-      {
-        heating_id: "current-month-system",
-        user_id: "user-1",
-        year: 2026,
-        month: 2,
-        heated_area_m2: 100,
-        thermal_energy_heating_kwh: 500,
-        electrical_energy_heating_kwh: 200,
-      },
-    ];
-
-    render(<AzYearlyEnergyScatterChart data={data} currentUserId="user-1" />);
-
-    expect(screen.getByTestId("nivo-scatter")).toBeInTheDocument();
-
-    const series = capturedScatterProps.data as Array<{ id: string; data: unknown[] }>;
-    expect(series).toEqual([]);
-  });
-
-  it("excludes points below 40 percent weighted year coverage", () => {
-    const data: YearlyEnergyScatterDataPoint[] = [
-      {
-        heating_id: "winter-system",
-        user_id: "user-1",
-        year: 2026,
-        month: 1,
-        heated_area_m2: 100,
-        thermal_energy_heating_kwh: 900,
-        electrical_energy_heating_kwh: 300,
-      },
-      {
-        heating_id: "summer-only-system",
-        user_id: "user-2",
-        year: 2026,
-        month: 6,
-        heated_area_m2: 100,
-        thermal_energy_heating_kwh: 100,
-        electrical_energy_heating_kwh: 25,
-      },
-    ];
-
-    render(<AzYearlyEnergyScatterChart data={data} currentUserId="user-1" />);
-
-    const series = capturedScatterProps.data as Array<{
-      id: string;
-      data: Array<{ heating_id?: string }>;
-    }>;
-    const pointIds = series.flatMap((item) => item.data.map((point) => point.heating_id));
-
-    expect(pointIds).toContain("winter-system");
-    expect(pointIds).not.toContain("summer-only-system");
+  it("shows a placeholder for an empty selection", () => {
+    render(<AzYearlyEnergyScatterChart data={[]} />);
+    expect(screen.getByText("No data available")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { refreshMetrics } from "../lib/metricsCache";
 import { supabase } from "../lib/supabaseClient";
 import type { Database } from "../types/database.types";
 
@@ -38,9 +39,7 @@ export function useCreateMonthlyValue(heatingId: string | undefined) {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["monthly_values", heatingId] });
-    },
+    onSuccess: () => refreshMetrics(queryClient, { kind: "month", heatingId }),
   });
 }
 
@@ -58,9 +57,7 @@ export function useUpdateMonthlyValue(heatingId: string | undefined) {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["monthly_values", heatingId] });
-    },
+    onSuccess: () => refreshMetrics(queryClient, { kind: "month", heatingId }),
   });
 }
 
@@ -72,8 +69,6 @@ export function useDeleteMonthlyValue(heatingId: string | undefined) {
       const { error } = await supabase.from("monthly_values").delete().eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["monthly_values", heatingId] });
-    },
+    onSuccess: () => refreshMetrics(queryClient, { kind: "month", heatingId }),
   });
 }

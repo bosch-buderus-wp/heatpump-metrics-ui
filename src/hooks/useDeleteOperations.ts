@@ -1,4 +1,5 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { refreshMetrics } from "../lib/metricsCache";
 import { supabase } from "../lib/supabaseClient";
 
 export function useDeleteAccount() {
@@ -20,7 +21,9 @@ export function useDeleteAccount() {
 }
 
 export function useDeleteMeasurement() {
+  const client = useQueryClient();
   return useMutation({
+    onSuccess: () => refreshMetrics(client, { kind: "measurement" }),
     mutationFn: async (measurementId: string) => {
       const { error } = await supabase.from("measurements").delete().eq("id", measurementId);
 

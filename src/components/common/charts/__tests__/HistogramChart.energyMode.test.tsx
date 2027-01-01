@@ -401,7 +401,17 @@ describe("HistogramChart - Energy Mode", () => {
 
       render(<HistogramChart data={zeroEnergyData} metricMode="energy" />);
 
-      // Zero energy means no data to show - should display no data message
+      const bins = JSON.parse(screen.getByTestId("chart-data").textContent || "[]");
+      expect(bins).toMatchObject([{ binStart: 0, count: 1 }]);
+    });
+
+    it("does not turn a missing reading into measured zero", () => {
+      render(
+        <HistogramChart
+          data={[{ heating_id: "missing", electrical_energy_kwh: null }]}
+          metricMode="energy"
+        />,
+      );
       expect(screen.getByText("charts.noData")).toBeInTheDocument();
     });
   });

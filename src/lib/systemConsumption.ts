@@ -47,7 +47,10 @@ function subtractSystemConsumption(value: number | null | undefined, hours: numb
   return Math.max(0, value - SYSTEM_CONSUMPTION_KW * hours);
 }
 
-function calculateAz(thermal: number | null | undefined, electrical: number | null | undefined) {
+export function calculateAz(
+  thermal: number | null | undefined,
+  electrical: number | null | undefined,
+) {
   return electrical != null && electrical > 0 && thermal != null ? thermal / electrical : null;
 }
 

@@ -1,25 +1,12 @@
 import CancelIcon from "@mui/icons-material/Cancel";
-import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import PersonIcon from "@mui/icons-material/Person";
 import SearchIcon from "@mui/icons-material/Search";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
-import {
-  Badge,
-  Box,
-  Divider,
-  InputAdornment,
-  Menu,
-  MenuItem,
-  TextField,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Badge, Box, Divider, InputAdornment, TextField, Tooltip, Typography } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import {
   ColumnsPanelTrigger,
-  ExportCsv,
-  ExportPrint,
   type GridColDef,
   type GridFilterModel,
   QuickFilter,
@@ -29,12 +16,13 @@ import {
   Toolbar,
   ToolbarButton,
 } from "@mui/x-data-grid";
-import { type MouseEvent, useRef, useState } from "react";
+import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHART_COLORS } from "../../../lib/chartTheme";
 import { MultiFilterPanel } from "./MultiFilterPanel";
 
 interface DataGridToolbarInternalProps {
+  searchLabel?: string;
   userId?: string | null;
   // Comparison mode props
   comparisonMode?: boolean;
@@ -83,6 +71,7 @@ const StyledTextField = styled(TextField)<{
 }));
 
 function DataGridToolbarInternal({
+  searchLabel,
   userId,
   comparisonMode = false,
   comparisonFilterModel,
@@ -98,8 +87,6 @@ function DataGridToolbarInternal({
   onFilterModelChange,
 }: DataGridToolbarInternalProps) {
   const { t } = useTranslation();
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const exportMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
   const targetModel = comparisonFilterModel ?? filterModel;
   const isFiltered = targetModel.items.some(
@@ -206,42 +193,6 @@ function DataGridToolbarInternal({
         </Tooltip>
       )}
 
-      <Divider orientation="vertical" variant="middle" flexItem sx={{ mx: 0.5 }} />
-
-      <Tooltip title={t("toolbar.export")}>
-        <ToolbarButton
-          ref={exportMenuTriggerRef}
-          id="export-menu-trigger"
-          aria-controls="export-menu"
-          aria-haspopup="true"
-          aria-expanded={exportMenuOpen ? "true" : undefined}
-          onClick={() => setExportMenuOpen(true)}
-        >
-          <FileDownloadIcon fontSize="small" />
-        </ToolbarButton>
-      </Tooltip>
-
-      <Menu
-        id="export-menu"
-        anchorEl={exportMenuTriggerRef.current}
-        open={exportMenuOpen}
-        onClose={() => setExportMenuOpen(false)}
-        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-        transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{
-          list: {
-            "aria-labelledby": "export-menu-trigger",
-          },
-        }}
-      >
-        <ExportPrint render={<MenuItem />} onClick={() => setExportMenuOpen(false)}>
-          {t("toolbar.print")}
-        </ExportPrint>
-        <ExportCsv render={<MenuItem />} onClick={() => setExportMenuOpen(false)}>
-          {t("toolbar.downloadCsv")}
-        </ExportCsv>
-      </Menu>
-
       {userId && (
         <>
           <Divider orientation="vertical" variant="middle" flexItem sx={{ mx: 0.5 }} />
@@ -264,9 +215,10 @@ function DataGridToolbarInternal({
       <StyledQuickFilter>
         <QuickFilterTrigger
           render={(triggerProps, state) => (
-            <Tooltip title={t("toolbar.search")} enterDelay={0}>
+            <Tooltip title={searchLabel ?? t("toolbar.search")} enterDelay={0}>
               <StyledToolbarButton
                 {...triggerProps}
+                aria-label={searchLabel ?? t("toolbar.search")}
                 ownerState={{ expanded: state.expanded }}
                 color="default"
                 aria-disabled={state.expanded}
@@ -282,8 +234,8 @@ function DataGridToolbarInternal({
               {...controlProps}
               ownerState={{ expanded: state.expanded }}
               inputRef={ref}
-              aria-label={t("toolbar.search")}
-              placeholder={t("toolbar.searchPlaceholder")}
+              aria-label={searchLabel ?? t("toolbar.search")}
+              placeholder={searchLabel ?? t("toolbar.searchPlaceholder")}
               size="small"
               slotProps={{
                 input: {

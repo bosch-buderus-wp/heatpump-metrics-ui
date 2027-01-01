@@ -12,7 +12,12 @@ vi.mock("../../lib/supabaseClient", () => ({
   supabase: {
     from: () => ({
       select: () => ({
-        eq: () => ({ order: () => Promise.resolve({ data: systems, error: null }) }),
+        eq: () => ({
+          order() {
+            return this;
+          },
+          range: () => Promise.resolve({ data: systems, error: null }),
+        }),
       }),
     }),
   },

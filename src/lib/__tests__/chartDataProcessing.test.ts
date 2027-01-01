@@ -456,3 +456,20 @@ describe("createHistogramBins", () => {
     expect(result.bins[0].binEnd).toBe(2.5);
   });
 });
+
+it("counts measured zero in the first bin and includes the exact upper edge", () => {
+  const values = calculateSystemAz(
+    [
+      { heating_id: "missing", electrical_energy_kwh: null },
+      { heating_id: "idle", electrical_energy_kwh: 0 },
+      { heating_id: "active", electrical_energy_kwh: 50 },
+    ],
+    "energy",
+  );
+  const result = createHistogramBins(values, "az", 50, true);
+  expect(result.stats.count).toBe(2);
+  expect(result.stats.mean).toBe(25);
+  expect(result.bins.map((bin) => bin.systemIds)).toEqual([["idle"], ["active"]]);
+  expect(createHistogramBins(values.slice(0, 2), "az", 50, true).bins[0].count).toBe(1);
+  expect(createHistogramBins(values, "azHeating", 50, true).stats.count).toBe(0);
+});

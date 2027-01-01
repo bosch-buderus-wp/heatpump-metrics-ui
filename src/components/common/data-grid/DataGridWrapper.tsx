@@ -32,6 +32,7 @@ interface DataGridWrapperProps<T = Record<string, unknown>> {
   onDeleteRow?: (rowId: string | number) => void;
   deleteDisabled?: boolean;
   selectedRowId?: string | null;
+  searchLabel?: string;
   onSelectRow?: (row: T) => void;
 }
 
@@ -55,6 +56,7 @@ export function DataGridWrapper<T = Record<string, unknown>>({
   onDeleteRow,
   deleteDisabled = false,
   selectedRowId,
+  searchLabel,
   onSelectRow,
 }: DataGridWrapperProps<T>) {
   const { session } = useSession();
@@ -227,6 +229,7 @@ export function DataGridWrapper<T = Record<string, unknown>>({
           }}
           slotProps={{
             toolbar: {
+              searchLabel,
               userId: session?.user?.id,
               comparisonMode,
               activeGroup,

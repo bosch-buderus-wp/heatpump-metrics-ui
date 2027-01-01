@@ -5,7 +5,7 @@ import HeatingLoad from "../HeatingLoad";
 
 const fixture = vi.hoisted(() => ({
   userId: null as string | null,
-  calls: [] as Array<{ table: string; heatingId?: string; from: number; to: number }>,
+  calls: [] as string[],
   systems: [
     {
       heating_id: "a",
@@ -31,36 +31,33 @@ vi.mock("../../components/common/layout/Layout", () => ({
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("../../lib/supabaseClient", () => ({
   supabase: {
-    from: (table: string) => {
-      let heatingId: string | undefined;
+    from: () => {
       const builder = {
         select: () => builder,
-        eq: (field: string, value: string) => {
-          if (field === "heating_id") heatingId = value;
-          return builder;
-        },
-        lt: () => builder,
+        eq: () => builder,
         order: () => builder,
-        range: (from: number, to: number) => {
-          fixture.calls.push({ table, heatingId, from, to });
-          if (table === "heating_systems_with_location_view")
-            return Promise.resolve({ data: fixture.systems, error: null });
-          const all = Array.from({ length: 1001 }, (_, i) => ({
-            date: `2025-01-${String((i % 28) + 1).padStart(2, "0")}`,
-            outdoor_temperature_c: i % 10,
-            thermal_energy_heating_kwh: 50,
-          }));
-          return Promise.resolve({ data: all.slice(from, to + 1), error: null });
-        },
+        range: () => Promise.resolve({ data: fixture.systems, error: null }),
       };
       return builder;
     },
+    rpc: (name: string, args: { p_model_family: string; p_system_id: string }) => ({
+      abortSignal: () => {
+        fixture.calls.push([name, args.p_model_family, args.p_system_id].join("/"));
+        return Promise.resolve({ data: { points: Array(1001) }, error: null });
+      },
+    }),
   },
 }));
 vi.mock("../../components/common/charts/HeatingLoadChart", () => ({
-  HeatingLoadChart: ({ systemName, values }: { systemName: string; values: unknown[] }) => (
+  HeatingLoadChart: ({
+    systemName,
+    analysis,
+  }: {
+    systemName: string;
+    analysis?: { points: unknown[] };
+  }) => (
     <div data-testid="chart">
-      {systemName}: {values.length}
+      {systemName}: {analysis?.points.length}
     </div>
   ),
 }));
@@ -97,16 +94,13 @@ describe("HeatingLoad page", () => {
     fixture.userId = null;
   });
 
-  it("waits for a selection and loads all daily pages only for the selected system", async () => {
+  it("waits for a selection and requests one analysis per selected system", async () => {
     renderPage();
     await screen.findByRole("button", { name: "Beta" });
-    expect(fixture.calls.filter((call) => call.table === "daily_values_view")).toHaveLength(0);
+    expect(fixture.calls).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Beta" }));
     await waitFor(() => expect(screen.getByTestId("chart")).toHaveTextContent("Beta: 1001"));
-    expect(fixture.calls.filter((call) => call.table === "daily_values_view")).toEqual([
-      { table: "daily_values_view", heatingId: "b", from: 0, to: 999 },
-      { table: "daily_values_view", heatingId: "b", from: 1000, to: 1999 },
-    ]);
+    expect(fixture.calls).toEqual(["calculate_heating_load/test/b"]);
   });
 
   it("selects the user's own system by default and lets them choose another", async () => {
@@ -115,5 +109,11 @@ describe("HeatingLoad page", () => {
     await waitFor(() => expect(screen.getByTestId("chart")).toHaveTextContent("Alpha: 1001"));
     fireEvent.click(screen.getByRole("button", { name: "Beta" }));
     await waitFor(() => expect(screen.getByTestId("chart")).toHaveTextContent("Beta: 1001"));
+    fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+    await waitFor(() => expect(screen.getByTestId("chart")).toHaveTextContent("Alpha: 1001"));
+    expect(fixture.calls).toEqual([
+      "calculate_heating_load/test/a",
+      "calculate_heating_load/test/b",
+    ]);
   });
 });

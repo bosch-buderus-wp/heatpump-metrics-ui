@@ -2,11 +2,7 @@ import { ResponsiveBar } from "@nivo/bar";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChartLegend } from "../../../hooks/useChartLegend";
-import {
-  calculateSystemAz,
-  createHistogramBins,
-  type SystemAzData,
-} from "../../../lib/chartDataProcessing";
+import { calculateSystemAz, createHistogramBins } from "../../../lib/chartDataProcessing";
 import { CHART_COLORS } from "../../../lib/chartTheme";
 import {
   filterRealisticDataForCharts,
@@ -73,39 +69,7 @@ export function HistogramChart({
       // Filter out unrealistic data first
       const filteredData = filterRealisticDataForCharts(data);
 
-      // Sum energy values per system
-      const systemTotals = new Map<
-        string,
-        { thermal: number; electrical: number; thermalHeating: number; electricalHeating: number }
-      >();
-
-      filteredData.forEach((row) => {
-        const existing = systemTotals.get(row.heating_id) || {
-          thermal: 0,
-          electrical: 0,
-          thermalHeating: 0,
-          electricalHeating: 0,
-        };
-        existing.thermal += row.thermal_energy_kwh || 0;
-        existing.electrical += row.electrical_energy_kwh || 0;
-        existing.thermalHeating += row.thermal_energy_heating_kwh || 0;
-        existing.electricalHeating += row.electrical_energy_heating_kwh || 0;
-        systemTotals.set(row.heating_id, existing);
-      });
-
-      // Convert to SystemAzData format
-      const systemData: SystemAzData[] = [];
-      systemTotals.forEach((totals, heatingId) => {
-        systemData.push({
-          heatingId,
-          az: totals.electrical,
-          azHeating: totals.electricalHeating,
-          thermalTotal: totals.thermal,
-          electricalTotal: totals.electrical,
-          thermalHeatingTotal: totals.thermalHeating,
-          electricalHeatingTotal: totals.electricalHeating,
-        });
-      });
+      const systemData = calculateSystemAz(filteredData, "energy");
 
       // Filter out systems with unrealistic COP values calculated from energy data
       // In energy mode, az fields contain energy values, not COP, so don't check them
@@ -120,7 +84,7 @@ export function HistogramChart({
         // Find min and max values to determine appropriate bin size
         const values = filteredSystemData
           .map((s) => s.az)
-          .filter((v): v is number => v !== null && v > 0);
+          .filter((v): v is number => v !== null && v >= 0);
         if (values.length > 0) {
           const min = Math.min(...values);
           const max = Math.max(...values);

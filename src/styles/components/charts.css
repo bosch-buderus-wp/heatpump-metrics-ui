@@ -258,6 +258,15 @@
   font-weight: 600;
 }
 
+.chart-tooltip-heating-electricity {
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  min-width: 0;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
 .chart-tooltip-histogram-energy {
   min-width: 220px;
 }

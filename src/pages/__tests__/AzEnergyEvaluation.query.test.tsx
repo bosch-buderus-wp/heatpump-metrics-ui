@@ -1,110 +1,94 @@
+import type { GridFilterModel } from "@mui/x-data-grid";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import AzEnergyEvaluation from "../AzEnergyEvaluation";
+import BuildingComparison from "../BuildingComparison";
 
-const mockRows = [
-  {
-    id: "row-1",
-    heating_id: "system-1",
-    user_id: "user-123",
-    year: 2026,
-    month: 1,
-    name: "System A",
-    heated_area_m2: 120,
-    thermal_energy_heating_kwh: 1000,
-    electrical_energy_heating_kwh: 300,
-  },
-];
-
-const notMock = vi.fn();
-const orMock = vi.fn();
-const orderMock = vi.fn();
-
-vi.mock("../../lib/supabaseClient", () => {
-  const queryBuilder = {
-    select: vi.fn(() => queryBuilder),
-    eq: vi.fn(() => queryBuilder),
-    not: (...args: unknown[]) => {
-      notMock(...args);
-      return queryBuilder;
-    },
-    or: (filter: string) => {
-      orMock(filter);
-      return queryBuilder;
-    },
-    order: (...args: unknown[]) => {
-      orderMock(...args);
-      if (orderMock.mock.calls.length >= 2) {
-        return { data: mockRows, error: null };
-      }
-      return queryBuilder;
-    },
-  };
-
-  return {
-    supabase: {
-      from: vi.fn(() => queryBuilder),
-      auth: {
-        getSession: vi.fn(() =>
-          Promise.resolve({
-            data: { session: { user: { id: "user-123" } } },
-          }),
-        ),
-      },
-    },
-  };
-});
-
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-    i18n: { language: "en" },
+const rpc = vi.hoisted(() =>
+  vi.fn((name: string) => ({
+    abortSignal: async () => ({
+      data:
+        name === "get_yearly_energy_points"
+          ? [{ heating_id: "a", x: 30, y: 4, coverage: 0.6, monthCount: 5, year: 2025 }]
+          : [],
+      error: null,
+    }),
+  })),
+);
+vi.mock("../../lib/supabaseClient", () => ({ supabase: { rpc } }));
+vi.mock("../../hooks/useSystemsWithLocation", () => ({
+  useSystemsWithLocation: () => ({
+    data: [
+      { heating_id: "a", name: "Alpha" },
+      { heating_id: "b", name: "Beta" },
+    ],
   }),
 }));
-
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
+}));
 vi.mock("../../components/common/charts", () => ({
-  AzYearlyEnergyScatterChart: ({ data }: { data: unknown[] }) => (
-    <div data-testid="yearly-scatter">Chart with {data.length} points</div>
+  AzYearlyEnergyScatterChart: ({ data }: { data: { name: string; extrapolated: boolean }[] }) => (
+    <div>
+      {data[0]?.name} {String(data[0]?.extrapolated)}
+    </div>
   ),
+  CategoryBarChart: () => null,
+  HeatingSeasonChart: () => null,
 }));
-
 vi.mock("../../components/common/data-grid", () => ({
-  DataGridWrapper: ({ rows }: { rows: unknown[] }) => (
-    <div data-testid="data-grid">DataGrid with {rows.length} rows</div>
+  DataGridWrapper: ({
+    rows,
+    onFilterModelChange,
+  }: {
+    rows: unknown[];
+    onFilterModelChange: (model: GridFilterModel) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onFilterModelChange({ items: [{ field: "name", operator: "equals", value: "Alpha" }] })
+      }
+    >
+      {rows.length} systems
+    </button>
   ),
 }));
-
-const createTestQueryClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-      mutations: { retry: false },
-    },
-  });
-
-describe("AzEnergyEvaluation query", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("filters out current month in query so grid and chart share the same base data", async () => {
-    const now = new Date();
-    const expectedFilter = `year.lt.${now.getFullYear()},and(year.eq.${now.getFullYear()},month.lt.${now.getMonth() + 1})`;
-
-    const queryClient = createTestQueryClient();
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <AzEnergyEvaluation />
-      </QueryClientProvider>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId("yearly-scatter")).toBeInTheDocument();
-      expect(screen.getByTestId("data-grid")).toBeInTheDocument();
-    });
-
-    expect(orMock).toHaveBeenCalledWith(expectedFilter);
-  });
+it("joins yearly points with system metadata and recomputes the profile after filtering", async () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AzEnergyEvaluation />
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Alpha true");
+  expect(rpc).toHaveBeenCalledWith(
+    "get_yearly_energy_points",
+    expect.objectContaining({ p_system_ids: ["a", "b"], p_exclude_system_consumption: false }),
+  );
+  fireEvent.click(screen.getByText("2 systems"));
+  await waitFor(() =>
+    expect(rpc).toHaveBeenLastCalledWith(
+      "get_yearly_energy_points",
+      expect.objectContaining({ p_system_ids: ["a"] }),
+    ),
+  );
+});
+it("loads both building datasets in parallel and reuses them when switching months", async () => {
+  rpc.mockClear();
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <BuildingComparison />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  for (const name of ["get_building_comparison", "get_heating_season_weeks"])
+    expect(rpc).toHaveBeenCalledWith(name, expect.objectContaining({ p_system_ids: ["a", "b"] }));
+  fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "1" } });
+  expect(rpc).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("2 systems"));
+  await waitFor(() => expect(rpc).toHaveBeenCalledTimes(4));
+  for (const name of ["get_building_comparison", "get_heating_season_weeks"])
+    expect(rpc).toHaveBeenCalledWith(name, expect.objectContaining({ p_system_ids: ["a"] }));
 });

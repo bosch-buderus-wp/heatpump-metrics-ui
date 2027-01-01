@@ -66,10 +66,12 @@ export function Layout({ children }: LayoutProps) {
                 </NavLink>
                 <NavLink to={familyPath("/monthly", family)}>{t("nav.monthly")}</NavLink>
                 <NavLink to={familyPath("/daily", family)}>{t("nav.daily")}</NavLink>
-                <NavLink to={familyPath("/measurements", family)}>{t("nav.measurements")}</NavLink>
                 <NavLink to={familyPath("/systems", family)}>{t("nav.systems")}</NavLink>
                 <NavLink to={familyPath("/az-temp-evaluation", family)}>
                   {t("nav.azTempEvaluation")}
+                </NavLink>
+                <NavLink to={familyPath("/heating-electricity", family)}>
+                  {t("nav.heatingElectricity")}
                 </NavLink>
                 <NavLink to={familyPath("/az-energy-evaluation", family)}>
                   {t("nav.azEnergyEvaluation")}

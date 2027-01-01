@@ -3,84 +3,41 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AzTempEvaluation from "../AzTempEvaluation";
 
-const { mockRpc } = vi.hoisted(() => {
-  const mockedDailyValues = [
-    {
-      heating_id: "system-1",
-      date: "2024-01-01",
-      name: "System A",
-      postal_code: "12345",
-      country: "DE",
-      heating_type: "air_water",
-      model_idu: "Model1",
-      model_odu: "Model2",
-      az: 3.5,
-      az_heating: 3.7,
-      outdoor_temperature_c: -5,
-      flow_temperature_c: 35,
-      user_id: "user-123",
-    },
-    {
-      heating_id: "system-2",
-      date: "2024-01-02",
-      name: "System B",
-      postal_code: "67890",
-      country: "AT",
-      heating_type: "ground_water",
-      model_idu: "Model3",
-      model_odu: "Model4",
-      az: 4.2,
-      az_heating: 4.4,
-      outdoor_temperature_c: 2,
-      flow_temperature_c: 32,
-      user_id: "user-456",
-    },
-    {
-      heating_id: "system-1",
-      date: "2024-01-03",
-      name: "System A",
-      postal_code: "12345",
-      country: "DE",
-      heating_type: "air_water",
-      model_idu: "Model1",
-      model_odu: "Model2",
-      az: 3.8,
-      az_heating: 4.0,
-      outdoor_temperature_c: 5,
-      flow_temperature_c: 30,
-      user_id: "user-123",
-    },
-  ];
-
-  return {
-    mockRpc: vi.fn(() =>
-      Promise.resolve({
-        data: mockedDailyValues,
-        error: null,
-      }),
-    ),
-  };
-});
-
-vi.mock("../../lib/supabaseClient", () => ({
-  supabase: {
-    rpc: mockRpc,
-    auth: {
-      getSession: vi.fn(() =>
-        Promise.resolve({
-          data: {
-            session: {
-              user: {
-                id: "user-123",
-              },
-            },
-          },
-        }),
-      ),
-    },
-  },
+const mockRpc = vi.hoisted(() =>
+  vi.fn((_name: string, args: { p_system_ids: string[] }) => ({
+    abortSignal: async () => ({
+      data: ["system-1", "system-2", "system-1"]
+        .filter((id) => args.p_system_ids.includes(id))
+        .map((heating_id, i) => ({
+          heating_id,
+          date: `2025-01-0${i + 1}`,
+          user_id: "user-123",
+          thermal_energy_kwh: 12,
+          electrical_energy_kwh: 3,
+          thermal_energy_heating_kwh: 10,
+          electrical_energy_heating_kwh: 2,
+          outdoor_temperature_c: 5,
+          flow_temperature_c: 30,
+        })),
+      error: null,
+    }),
+  })),
+);
+vi.mock("../../lib/supabaseClient", () => ({ supabase: { rpc: mockRpc } }));
+vi.mock("../../components/common/layout", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../components/common/layout")>()),
+  useSession: () => ({ session: { user: { id: "user-123" } } }),
 }));
-
+vi.mock("../../hooks/useSystemsWithLocation", () => ({
+  useSystemsWithLocation: () => ({
+    data: [
+      { heating_id: "system-1", name: "Alpha" },
+      { heating_id: "system-2", name: "Beta" },
+      { heating_id: "system-3", name: "Gamma" },
+      { heating_id: "system-4", name: "Delta" },
+    ],
+  }),
+}));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string) => {
@@ -127,7 +84,7 @@ vi.mock("../../components/common/data-grid", () => ({
         type="button"
         onClick={() =>
           onFilterModelChange?.({
-            items: [{ field: "azHeating", operator: ">=", value: "4" }],
+            items: [{ field: "name", operator: "equals", value: "Beta" }],
           })
         }
       >
@@ -164,10 +121,10 @@ describe("AzTempEvaluation Filter Functionality", () => {
       expect(screen.getByText("Chart with 3 points")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("DataGrid with 3 rows")).toBeInTheDocument();
+    expect(screen.getByText("DataGrid with 4 rows")).toBeInTheDocument();
   });
 
-  it("calls the outdoor-temperature sampling RPC with the active filter model", async () => {
+  it("samples only matching systems after a local filter change", async () => {
     render(
       <QueryClientProvider client={queryClient}>
         <AzTempEvaluation />
@@ -175,33 +132,31 @@ describe("AzTempEvaluation Filter Functionality", () => {
     );
 
     await waitFor(() => {
-      expect(mockRpc).toHaveBeenCalledTimes(2);
+      expect(mockRpc).toHaveBeenCalledTimes(1);
     });
 
     expect(mockRpc).toHaveBeenLastCalledWith(
-      "sample_daily_values_view_by_outdoor_temperature",
+      "sample_daily_values_by_system_ids",
       expect.objectContaining({
-        max_rows: 1000,
-        outdoor_temperature_bin_width_k: 2,
-        current_user_id: "user-123",
-        filter_model: { logic: "and", items: [] },
+        p_max_rows: 1000,
+        p_outdoor_temperature_bin_width_k: 2,
+        p_current_user_id: "user-123",
+        p_system_ids: ["system-1", "system-2", "system-3", "system-4"],
       }),
     );
 
     fireEvent.click(screen.getByText("Apply Filter"));
 
     await waitFor(() => {
-      expect(mockRpc).toHaveBeenCalledTimes(3);
+      expect(mockRpc).toHaveBeenCalledTimes(2);
     });
 
     expect(mockRpc).toHaveBeenLastCalledWith(
-      "sample_daily_values_view_by_outdoor_temperature",
+      "sample_daily_values_by_system_ids",
       expect.objectContaining({
-        filter_model: {
-          logic: "and",
-          items: [{ field: "az_heating", operator: ">=", value: 4 }],
-        },
+        p_system_ids: ["system-2"],
       }),
     );
+    expect(await screen.findByText("Chart with 1 points")).toBeInTheDocument();
   });
 });

@@ -115,14 +115,14 @@ function groupDataByIndex(
     if (
       row.electrical_energy_kwh !== undefined &&
       row.electrical_energy_kwh !== null &&
-      row.electrical_energy_kwh > 0
+      row.electrical_energy_kwh >= 0
     ) {
       grouped[key].electrical_energy_values.push(row.electrical_energy_kwh);
     }
     if (
       row.electrical_energy_heating_kwh !== undefined &&
       row.electrical_energy_heating_kwh !== null &&
-      row.electrical_energy_heating_kwh > 0
+      row.electrical_energy_heating_kwh >= 0
     ) {
       grouped[key].electrical_energy_heating_values.push(row.electrical_energy_heating_kwh);
     }
@@ -365,15 +365,15 @@ export function calculateSystemAz<
     thermal_energy_heating_kwh?: number | null;
     electrical_energy_heating_kwh?: number | null;
   },
->(data: T[]): SystemAzData[] {
+>(data: T[], metric: "cop" | "energy" = "cop"): SystemAzData[] {
   // Group data by heating_id and sum energy values
   const systemTotals = new Map<
     string,
     {
       thermal: number;
-      electrical: number;
+      electrical: number | null;
       thermalHeating: number;
-      electricalHeating: number;
+      electricalHeating: number | null;
     }
   >();
 
@@ -381,15 +381,18 @@ export function calculateSystemAz<
     const heatingId = row.heating_id;
     const existing = systemTotals.get(heatingId) || {
       thermal: 0,
-      electrical: 0,
+      electrical: null,
       thermalHeating: 0,
-      electricalHeating: 0,
+      electricalHeating: null,
     };
 
     existing.thermal += row.thermal_energy_kwh || 0;
-    existing.electrical += row.electrical_energy_kwh || 0;
+    if (row.electrical_energy_kwh != null)
+      existing.electrical = (existing.electrical ?? 0) + row.electrical_energy_kwh;
     existing.thermalHeating += row.thermal_energy_heating_kwh || 0;
-    existing.electricalHeating += row.electrical_energy_heating_kwh || 0;
+    if (row.electrical_energy_heating_kwh != null)
+      existing.electricalHeating =
+        (existing.electricalHeating ?? 0) + row.electrical_energy_heating_kwh;
 
     systemTotals.set(heatingId, existing);
   });
@@ -397,13 +400,22 @@ export function calculateSystemAz<
   // Calculate AZ for each system
   return Array.from(systemTotals.entries()).map(([heatingId, totals]) => ({
     heatingId,
-    az: totals.electrical > 0 ? totals.thermal / totals.electrical : null,
+    az:
+      metric === "energy"
+        ? totals.electrical
+        : totals.electrical != null && totals.electrical > 0
+          ? totals.thermal / totals.electrical
+          : null,
     azHeating:
-      totals.electricalHeating > 0 ? totals.thermalHeating / totals.electricalHeating : null,
+      metric === "energy"
+        ? totals.electricalHeating
+        : totals.electricalHeating != null && totals.electricalHeating > 0
+          ? totals.thermalHeating / totals.electricalHeating
+          : null,
     thermalTotal: totals.thermal,
-    electricalTotal: totals.electrical,
+    electricalTotal: totals.electrical ?? 0,
     thermalHeatingTotal: totals.thermalHeating,
-    electricalHeatingTotal: totals.electricalHeating,
+    electricalHeatingTotal: totals.electricalHeating ?? 0,
   }));
 }
 
@@ -474,7 +486,7 @@ export function createHistogramBins(
 
   // Determine bin range
   const minBin = Math.floor(min / binSize) * binSize;
-  const maxBin = Math.ceil(max / binSize) * binSize;
+  const maxBin = (Math.floor(max / binSize) + 1) * binSize;
 
   // Create bins
   const binsMap = new Map<string, { start: number; end: number; systemIds: string[] }>();

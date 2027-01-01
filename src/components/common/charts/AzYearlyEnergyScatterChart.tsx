@@ -8,17 +8,6 @@ import { ChartUtilityFrame } from "../layout/ChartUtilityFrame";
 import { CollapsibleChartStats } from "../layout/CollapsibleChartStats";
 
 export interface YearlyEnergyScatterDataPoint {
-  heating_id?: string | null;
-  name?: string | null;
-  user_id?: string | null;
-  year?: number | null;
-  month?: number | null;
-  heated_area_m2?: number | null;
-  thermal_energy_heating_kwh?: number | null;
-  electrical_energy_heating_kwh?: number | null;
-}
-
-interface ScatterPointData {
   x: number;
   y: number;
   heating_id?: string | null;
@@ -36,34 +25,6 @@ interface AzYearlyEnergyScatterChartProps {
 }
 
 const REFERENCE_ENERGY_VALUES = [30, 60, 90, 120] as const;
-const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-const MIN_YEAR_COVERAGE = 0.4;
-
-function median(values: number[]): number {
-  if (values.length === 0) {
-    return 0;
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
-}
-
-function normalizeMonthProfile(profile: Record<number, number>): Record<number, number> {
-  const total = MONTHS.reduce((sum, month) => sum + Math.max(0, profile[month] ?? 0), 0);
-  if (total <= 0) {
-    const uniform = 1 / 12;
-    return MONTHS.reduce<Record<number, number>>((acc, month) => {
-      acc[month] = uniform;
-      return acc;
-    }, {});
-  }
-
-  return MONTHS.reduce<Record<number, number>>((acc, month) => {
-    acc[month] = Math.max(0, profile[month] ?? 0) / total;
-    return acc;
-  }, {});
-}
-
 export function AzYearlyEnergyScatterChart({
   data,
   currentUserId,
@@ -72,191 +33,17 @@ export function AzYearlyEnergyScatterChart({
   const [statsExpanded, setStatsExpanded] = useState(false);
   const azHeatingKey = t("common.azHeating");
   const mySeriesId = `${t("charts.myPrefix")}${azHeatingKey}`;
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-
   const { scatterData, loessSmoother, curveData } = useMemo(() => {
-    if (!data || data.length === 0) {
-      return { scatterData: [], loessSmoother: null, curveData: [] as ScatterPointData[] };
-    }
+    const points = data;
 
-    const dataWithoutCurrentMonth = data.filter(
-      (row) => !(row.year === currentYear && row.month === currentMonth),
-    );
-
-    if (dataWithoutCurrentMonth.length === 0) {
-      return { scatterData: [], loessSmoother: null, curveData: [] as ScatterPointData[] };
-    }
-
-    type GroupAccumulator = {
-      heating_id: string;
-      name?: string | null;
-      user_id?: string | null;
-      year: number;
-      months: Set<number>;
-      heatedArea: number | null;
-      thermalByMonth: Map<number, number>;
-      electricalByMonth: Map<number, number>;
-    };
-
-    const groups = new Map<string, GroupAccumulator>();
-
-    for (const row of dataWithoutCurrentMonth) {
-      const heatingId = row.heating_id;
-      const year = row.year;
-      const month = row.month;
-
-      if (!heatingId || year == null || month == null || month < 1 || month > 12) {
-        continue;
-      }
-
-      const groupKey = `${heatingId}__${year}`;
-      const existing = groups.get(groupKey);
-
-      if (!existing) {
-        const thermalByMonth = new Map<number, number>();
-        const electricalByMonth = new Map<number, number>();
-        thermalByMonth.set(month, row.thermal_energy_heating_kwh ?? 0);
-        electricalByMonth.set(month, row.electrical_energy_heating_kwh ?? 0);
-
-        groups.set(groupKey, {
-          heating_id: heatingId,
-          name: row.name,
-          user_id: row.user_id,
-          year,
-          months: new Set([month]),
-          heatedArea: row.heated_area_m2 ?? null,
-          thermalByMonth,
-          electricalByMonth,
-        });
-        continue;
-      }
-
-      existing.months.add(month);
-      if (!existing.user_id && row.user_id) {
-        existing.user_id = row.user_id;
-      }
-      if ((existing.heatedArea == null || existing.heatedArea <= 0) && row.heated_area_m2 != null) {
-        existing.heatedArea = row.heated_area_m2;
-      }
-      existing.thermalByMonth.set(
-        month,
-        (existing.thermalByMonth.get(month) ?? 0) + (row.thermal_energy_heating_kwh ?? 0),
-      );
-      existing.electricalByMonth.set(
-        month,
-        (existing.electricalByMonth.get(month) ?? 0) + (row.electrical_energy_heating_kwh ?? 0),
-      );
-    }
-
-    const completeGroups = Array.from(groups.values()).filter((group) => group.months.size === 12);
-
-    const localSharesByMonth = new Map<number, number[]>();
-    for (const month of MONTHS) {
-      localSharesByMonth.set(month, []);
-    }
-
-    for (const group of completeGroups) {
-      const annualThermal = MONTHS.reduce(
-        (sum, month) => sum + (group.thermalByMonth.get(month) ?? 0),
-        0,
-      );
-      if (annualThermal <= 0) {
-        continue;
-      }
-
-      for (const month of MONTHS) {
-        const monthThermal = group.thermalByMonth.get(month) ?? 0;
-        localSharesByMonth.get(month)?.push(monthThermal / annualThermal);
-      }
-    }
-
-    const localProfileRaw = MONTHS.reduce<Record<number, number>>((acc, month) => {
-      acc[month] = median(localSharesByMonth.get(month) ?? []);
-      return acc;
-    }, {});
-    const localProfile = normalizeMonthProfile(localProfileRaw);
-
-    const defaultMonthTotals = MONTHS.reduce<Record<number, number>>((acc, month) => {
-      acc[month] = 0;
-      return acc;
-    }, {});
-
-    for (const row of dataWithoutCurrentMonth) {
-      const month = row.month;
-      if (month == null || month < 1 || month > 12) {
-        continue;
-      }
-      defaultMonthTotals[month] += Math.max(0, row.thermal_energy_heating_kwh ?? 0);
-    }
-    const defaultProfile = normalizeMonthProfile(defaultMonthTotals);
-
-    const localWeight = Math.min(1, completeGroups.length / 8);
-    const finalProfile = normalizeMonthProfile(
-      MONTHS.reduce<Record<number, number>>((acc, month) => {
-        acc[month] = localWeight * localProfile[month] + (1 - localWeight) * defaultProfile[month];
-        return acc;
-      }, {}),
-    );
-
-    const points: ScatterPointData[] = [];
-
-    for (const group of groups.values()) {
-      const area = group.heatedArea;
-      if (area == null || area <= 0) {
-        continue;
-      }
-
-      const observedMonths = Array.from(group.months).filter((month) => month >= 1 && month <= 12);
-      if (observedMonths.length === 0) {
-        continue;
-      }
-
-      const thermalObserved = observedMonths.reduce(
-        (sum, month) => sum + (group.thermalByMonth.get(month) ?? 0),
-        0,
-      );
-      const electricalObserved = observedMonths.reduce(
-        (sum, month) => sum + (group.electricalByMonth.get(month) ?? 0),
-        0,
-      );
-      if (thermalObserved <= 0 || electricalObserved <= 0) {
-        continue;
-      }
-
-      const coverage = observedMonths.reduce((sum, month) => sum + (finalProfile[month] ?? 0), 0);
-      if (coverage < MIN_YEAR_COVERAGE) {
-        continue;
-      }
-
-      const annualThermalEstimated = thermalObserved / coverage;
-      points.push({
-        x: annualThermalEstimated / area,
-        y: thermalObserved / electricalObserved,
-        heating_id: group.heating_id,
-        name: group.name,
-        user_id: group.user_id,
-        year: group.year,
-        coverage,
-        extrapolated: coverage < 0.999,
-        monthCount: observedMonths.length,
-      });
-    }
-
-    const loessSource = points.filter((p) => p.coverage >= MIN_YEAR_COVERAGE);
-    const regressionPoints = loessSource.length >= 3 ? loessSource : points;
-
-    const loessBandwidth = regressionPoints.length < 20 ? 1 : 0.8;
-    const loessWeights = regressionPoints.map((point) => point.coverage ** 2);
+    const loessBandwidth = points.length < 20 ? 1 : 0.8;
+    const loessWeights = points.map((point) => point.coverage ** 2);
     const smoother =
-      regressionPoints.length >= 3
-        ? loessSmoothWeighted(regressionPoints, loessWeights, loessBandwidth)
-        : null;
+      points.length >= 3 ? loessSmoothWeighted(points, loessWeights, loessBandwidth) : null;
 
-    let loessCurveData: ScatterPointData[] = [];
-    if (regressionPoints.length >= 3 && smoother) {
-      const xValues = regressionPoints.map((p) => p.x);
+    let loessCurveData: YearlyEnergyScatterDataPoint[] = [];
+    if (points.length >= 3 && smoother) {
+      const xValues = points.map((p) => p.x);
       const xMin = Math.min(...xValues);
       const xMax = Math.max(...xValues);
       const numPoints = 120;
@@ -307,7 +94,7 @@ export function AzYearlyEnergyScatterChart({
       loessSmoother: smoother,
       curveData: loessCurveData,
     };
-  }, [data, azHeatingKey, t, currentYear, currentMonth, currentUserId, mySeriesId]);
+  }, [data, azHeatingKey, t, currentUserId, mySeriesId]);
 
   if (!data || data.length === 0) {
     return (
@@ -367,7 +154,7 @@ export function AzYearlyEnergyScatterChart({
             return CHART_COLORS.user;
           }
 
-          const pointData = (node.data as unknown as Partial<ScatterPointData>) ?? {};
+          const pointData = (node.data as unknown as Partial<YearlyEnergyScatterDataPoint>) ?? {};
           if (pointData.extrapolated === true) {
             return CHART_COLORS.group2;
           }
@@ -380,7 +167,7 @@ export function AzYearlyEnergyScatterChart({
             return 6;
           }
 
-          const pointData = (node.data as unknown as Partial<ScatterPointData>) ?? {};
+          const pointData = (node.data as unknown as Partial<YearlyEnergyScatterDataPoint>) ?? {};
           return Math.max(6, Math.min(10, 5 + (pointData.coverage ?? 1) * 5));
         }}
         axisTop={null}
@@ -402,7 +189,7 @@ export function AzYearlyEnergyScatterChart({
           legendOffset: -40,
         }}
         tooltip={({ node }) => {
-          const pointData = node.data as ScatterPointData;
+          const pointData = node.data as YearlyEnergyScatterDataPoint;
           const xValue = typeof pointData?.x === "number" ? pointData.x : 0;
           const yValue = typeof pointData?.y === "number" ? pointData.y : 0;
           const dotColor =

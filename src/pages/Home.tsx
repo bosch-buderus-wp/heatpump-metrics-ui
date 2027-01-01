@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useModelFamily } from "../hooks/useModelFamily";
 import { familyPath } from "../lib/modelFamilies";
 import { supabase } from "../lib/supabaseClient";
+import type { Database } from "../types/database.types";
 
 interface StatsCardProps {
   label: string;
@@ -52,30 +53,14 @@ export default function Home() {
 
   const statsQ = useQuery({
     queryKey: ["homeStats", family],
-    queryFn: async () => {
-      const [systems, measurements, monthly] = await Promise.all([
-        supabase
-          .from("heating_systems")
-          .select("heating_id", { count: "exact", head: true })
-          .eq("model_family_id", family),
-        supabase
-          .from("measurements")
-          .select("id,heating_systems!inner(model_family_id)", { count: "exact", head: true })
-          .eq("heating_systems.model_family_id", family),
-        supabase
-          .from("monthly_values")
-          .select("id,heating_systems!inner(model_family_id)", { count: "exact", head: true })
-          .eq("heating_systems.model_family_id", family),
-      ]);
-
-      for (const result of [systems, measurements, monthly]) {
-        if (result.error) throw result.error;
-      }
-      return {
-        systems: systems.count ?? 0,
-        measurements: measurements.count ?? 0,
-        monthly: monthly.count ?? 0,
-      };
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("get_home_stats", { p_model_family: family })
+        .abortSignal(signal)
+        .single<Database["public"]["Functions"]["get_home_stats"]["Returns"][number]>();
+      if (error) throw error;
+      return data;
     },
   });
 
@@ -91,18 +76,21 @@ export default function Home() {
           label={t("home.stats.systems")}
           count={statsQ.data?.systems}
           isLoading={statsQ.isLoading}
+          error={statsQ.data ? null : statsQ.error}
           onClick={() => navigate(familyPath("/systems", family))}
         />
         <StatsCard
           label={t("home.stats.monthly")}
           count={statsQ.data?.monthly}
           isLoading={statsQ.isLoading}
+          error={statsQ.data ? null : statsQ.error}
           onClick={() => navigate(familyPath("/monthly", family))}
         />
         <StatsCard
           label={t("home.stats.measurements")}
           count={statsQ.data?.measurements}
           isLoading={statsQ.isLoading}
+          error={statsQ.data ? null : statsQ.error}
           onClick={() => navigate(familyPath("/daily", family))}
         />
       </section>

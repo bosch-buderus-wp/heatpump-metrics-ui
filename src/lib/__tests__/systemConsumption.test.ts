@@ -52,3 +52,21 @@ describe("system consumption correction", () => {
     expect(getPeriodHours({ year: 2026, month: 2 }, "month", now)).toBe(28 * 24);
   });
 });
+
+it("keeps null readings and follows the local clock across daylight saving changes", () => {
+  const now = new Date(2026, 11, 1);
+  for (const month of [3, 10]) {
+    const row = {
+      year: 2026,
+      month,
+      electrical_energy_kwh: 30,
+      electrical_energy_heating_kwh: null,
+    };
+    const start = new Date(2026, month - 1, 1);
+    const end = new Date(2026, month, 1);
+    const hours = (end.getTime() - start.getTime()) / 3600000;
+    const adjusted = removeSystemConsumption(row, "month", now);
+    expect(adjusted.electrical_energy_heating_kwh).toBeNull();
+    expect(adjusted.electrical_energy_kwh).toBeCloseTo(30 - 0.025 * hours, 10);
+  }
+});

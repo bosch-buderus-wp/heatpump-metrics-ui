@@ -9,6 +9,7 @@ import AzTempEvaluation from "./pages/AzTempEvaluation";
 import BuildingComparison from "./pages/BuildingComparison";
 import Daily from "./pages/Daily";
 import HeatingCurve from "./pages/HeatingCurve";
+import HeatingElectricity from "./pages/HeatingElectricity";
 import HeatingLoad from "./pages/HeatingLoad";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -41,6 +42,7 @@ function FamilyApp() {
         <Route path="/daily" element={<Daily />} />
         <Route path="/systems" element={<Systems />} />
         <Route path="/az-temp-evaluation" element={<AzTempEvaluation />} />
+        <Route path="/heating-electricity" element={<HeatingElectricity />} />
         <Route path="/az-energy-evaluation" element={<AzEnergyEvaluation />} />
         <Route path="/heating-curve" element={<HeatingCurve />} />
         <Route path="/heating-load" element={<HeatingLoad />} />

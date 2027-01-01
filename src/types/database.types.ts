@@ -254,18 +254,18 @@ export type Database = {
         };
         Relationships: [
           {
-            foreignKeyName: "monthly_values_heating_id_fkey";
-            columns: ["heating_id"];
+            foreignKeyName: "monthly_values_heating_id_user_id_fkey";
+            columns: ["heating_id", "user_id"];
             isOneToOne: false;
             referencedRelation: "heating_systems";
-            referencedColumns: ["heating_id"];
+            referencedColumns: ["heating_id", "user_id"];
           },
           {
-            foreignKeyName: "monthly_values_heating_id_fkey";
-            columns: ["heating_id"];
+            foreignKeyName: "monthly_values_heating_id_user_id_fkey";
+            columns: ["heating_id", "user_id"];
             isOneToOne: false;
             referencedRelation: "heating_systems_with_location_view";
-            referencedColumns: ["heating_id"];
+            referencedColumns: ["heating_id", "user_id"];
           },
         ];
       };
@@ -608,23 +608,97 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "monthly_values_heating_id_fkey";
-            columns: ["heating_id"];
+            foreignKeyName: "monthly_values_heating_id_user_id_fkey";
+            columns: ["heating_id", "user_id"];
             isOneToOne: false;
             referencedRelation: "heating_systems";
-            referencedColumns: ["heating_id"];
+            referencedColumns: ["heating_id", "user_id"];
           },
           {
-            foreignKeyName: "monthly_values_heating_id_fkey";
-            columns: ["heating_id"];
+            foreignKeyName: "monthly_values_heating_id_user_id_fkey";
+            columns: ["heating_id", "user_id"];
             isOneToOne: false;
             referencedRelation: "heating_systems_with_location_view";
-            referencedColumns: ["heating_id"];
+            referencedColumns: ["heating_id", "user_id"];
           },
         ];
       };
     };
     Functions: {
+      get_home_stats: {
+        Args: { p_model_family: string };
+        Returns: { systems: number; measurements: number; monthly: number }[];
+      };
+      get_heating_electricity_bands: {
+        Args: {
+          p_model_family: string;
+          p_system_ids: string[];
+          p_excluded_system_id?: string | null;
+        };
+        Returns: {
+          start: number;
+          end: number;
+          low: number;
+          median: number;
+          high: number;
+          count: number;
+        }[];
+      };
+      calculate_heating_load: {
+        Args: { p_model_family: string; p_system_id: string };
+        Returns: import("../lib/heatingLoad").HeatingLoadAnalysis | null;
+      };
+      get_yearly_energy_points: {
+        Args: {
+          p_model_family: string;
+          p_system_ids: string[];
+          p_viewer_timezone: string;
+          p_exclude_system_consumption: boolean;
+        };
+        Returns: Json;
+      };
+      get_building_comparison: {
+        Args: {
+          p_model_family: string;
+          p_system_ids: string[];
+          p_year: number;
+          p_viewer_timezone: string;
+        };
+        Returns: { standard: string; period: number | null; value: number; sample_size: number }[];
+      };
+      get_heating_season_weeks: {
+        Args: { p_model_family: string; p_system_ids: string[]; p_year: number };
+        Returns: {
+          standard: string;
+          week_index: number;
+          active_count: number;
+          sample_size: number;
+        }[];
+      };
+      get_period_chart: {
+        Args: {
+          p_year: number;
+          p_month: number | null;
+          p_viewer_timezone: string;
+          p_model_family: string;
+          p_system_ids: string[];
+          p_distribution: boolean;
+          p_exclude_system_consumption: boolean;
+          p_complete_only: boolean;
+        };
+        Returns: Json;
+      };
+      get_daily_chart: {
+        Args: {
+          p_day: string;
+          p_viewer_timezone: string;
+          p_model_family: string;
+          p_system_ids: string[];
+          p_distribution: boolean;
+          p_exclude_system_consumption: boolean;
+        };
+        Returns: Json;
+      };
       build_daily_values_view_filter_clause: {
         Args: { filter_model: Json };
         Returns: string;
@@ -646,6 +720,26 @@ export type Database = {
           latitude_deg: number;
           longitude_deg: number;
           postal_code: string;
+        }[];
+      };
+      sample_daily_values_by_system_ids: {
+        Args: {
+          p_system_ids: string[];
+          p_current_user_id?: string | null;
+          p_max_rows?: number;
+          p_model_family?: string;
+          p_outdoor_temperature_bin_width_k?: number;
+        };
+        Returns: {
+          heating_id: string;
+          user_id: string;
+          date: string;
+          outdoor_temperature_c: number;
+          flow_temperature_c: number | null;
+          thermal_energy_kwh: number | null;
+          electrical_energy_kwh: number | null;
+          thermal_energy_heating_kwh: number | null;
+          electrical_energy_heating_kwh: number | null;
         }[];
       };
       sample_daily_values_view_by_outdoor_temperature: {

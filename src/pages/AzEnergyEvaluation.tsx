@@ -1,133 +1,75 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useMemo } from "react";
 import {
   AzYearlyEnergyScatterChart,
   type YearlyEnergyScatterDataPoint,
 } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
-import { PageLayout } from "../components/common/layout";
-import { useComparisonMode } from "../hooks/useComparisonMode";
-import { useModelFamily } from "../hooks/useModelFamily";
-import { useSystemConsumptionRows } from "../hooks/useSystemConsumptionMode";
-import { createFilterValueResolver } from "../lib/filterValueResolver";
+import { PageLayout, useSession } from "../components/common/layout";
+import { useComparisonSelection } from "../hooks/useComparisonSelection";
+import { useSystemConsumptionMode } from "../hooks/useSystemConsumptionMode";
 import { supabase } from "../lib/supabaseClient";
-import { commonHiddenColumns, getTimeSeriesColumns } from "../lib/tableHelpers";
-import type { Database } from "../types/database.types";
+import { PeriodMeasurements } from "./PeriodMeasurements";
 
-type MonthlyValue = Database["public"]["Views"]["monthly_values_view"]["Row"];
-
-function getMonthlyValueKey(row: MonthlyValue) {
-  return row.id ?? `${row.heating_id}-${row.month}-${row.year}`;
-}
+type AnnualPoint = Pick<YearlyEnergyScatterDataPoint, "x" | "y" | "coverage" | "monthCount"> & {
+  heating_id: string;
+  year: number;
+};
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export default function AzEnergyEvaluation() {
-  const { family } = useModelFamily();
-  const { t } = useTranslation();
-  const [filteredData, setFilteredData] = useState<MonthlyValue[] | null>(null);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { session } = useSession();
+  const { systems, selected, close, gridProps, ids, family, enabled } = useComparisonSelection();
+  const { excludeSystemConsumption } = useSystemConsumptionMode();
   const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-
-  // Get current user's ID
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setCurrentUserId(session?.user?.id ?? null);
-    });
-  }, []);
-
-  // Debounced filter change handler to prevent rapid updates
-  const handleFilterChange = useCallback((data: MonthlyValue[]) => {
-    // Clear any existing timeout
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
-
-    // Set new timeout to update after 300ms
-    timeoutRef.current = setTimeout(() => {
-      setFilteredData(data);
-    }, 300);
-  }, []);
-
-  // Define columns
-  const columns = useMemo(() => getTimeSeriesColumns(t, "month"), [t]);
-  const filterValueResolver = useMemo(
-    () => createFilterValueResolver<MonthlyValue>(columns),
-    [columns],
-  );
-
-  // Fetch monthly values except the current (potentially incomplete) month
-  const { data, isLoading, error } = useQuery<MonthlyValue[]>({
-    queryKey: ["monthly_all_for_az_energy", currentYear, currentMonth, family],
-    queryFn: async () => {
+  const points = useQuery({
+    queryKey: [
+      "monthly_all_for_az_energy",
+      family,
+      ids,
+      zone,
+      now.getFullYear(),
+      now.getMonth(),
+      excludeSystemConsumption,
+    ],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase
-        .from("monthly_values_view")
-        .select("*")
-        .eq("model_family_id", family)
-        .not("year", "is", null)
-        .not("month", "is", null)
-        .or(`year.lt.${currentYear},and(year.eq.${currentYear},month.lt.${currentMonth})`)
-        .order("year", { ascending: false })
-        .order("month", { ascending: false });
-
+        .rpc("get_yearly_energy_points", {
+          p_model_family: family,
+          p_system_ids: ids,
+          p_viewer_timezone: zone,
+          p_exclude_system_consumption: excludeSystemConsumption,
+        })
+        .abortSignal(signal);
       if (error) throw error;
-
-      return data as MonthlyValue[];
+      return data as AnnualPoint[];
     },
   });
-  const displayData = useSystemConsumptionRows(data, "month");
-
-  // Use comparison mode hook
-  const { dataGridComparisonProps } = useComparisonMode(displayData, filterValueResolver);
-
-  // Prepare scatter plot data (use filtered data if available)
-  const scatterData: YearlyEnergyScatterDataPoint[] = useMemo(() => {
-    const filteredKeys =
-      filteredData !== null ? new Set(filteredData.map((row) => getMonthlyValueKey(row))) : null;
-    const dataToUse = filteredKeys
-      ? (displayData || []).filter((row) => filteredKeys.has(getMonthlyValueKey(row)))
-      : displayData || [];
-    return dataToUse.map((row) => ({
-      heating_id: row.heating_id,
-      user_id: row.user_id,
-      name: row.name,
-      year: row.year,
-      month: row.month,
-      heated_area_m2: row.heated_area_m2,
-      thermal_energy_heating_kwh: row.thermal_energy_heating_kwh,
-      electrical_energy_heating_kwh: row.electrical_energy_heating_kwh,
-    }));
-  }, [displayData, filteredData]);
-
-  // Memoize the chart component to prevent unnecessary re-renders
-  const chartComponent = useMemo(() => {
-    return <AzYearlyEnergyScatterChart data={scatterData} currentUserId={currentUserId} />;
-  }, [scatterData, currentUserId]);
-
+  const scatterData = useMemo(() => {
+    const byId = new Map(systems.data?.map((row) => [row.heating_id, row]));
+    return (points.data ?? []).map((point) => {
+      const system = byId.get(point.heating_id);
+      return {
+        ...point,
+        name: system?.name,
+        user_id: system?.user_id,
+        extrapolated: point.coverage < 0.999,
+      };
+    });
+  }, [points.data, systems.data]);
   return (
     <PageLayout
       titleKey="azEnergyEvaluation.title"
       infoKey="azEnergyEvaluation.info"
-      error={error}
-      isLoading={isLoading}
+      error={systems.error ?? points.error}
+      isLoading={systems.isLoading || points.isFetching}
       showSystemConsumptionToggle
-      chart={chartComponent}
+      chart={<AzYearlyEnergyScatterChart data={scatterData} currentUserId={session?.user.id} />}
     >
-      <DataGridWrapper
-        rows={displayData || []}
-        columns={columns}
-        loading={isLoading}
-        getRowId={(row) =>
-          typeof row.id === "string" || typeof row.id === "number"
-            ? row.id
-            : `${row.heating_id}-${row.month}-${row.year}`
-        }
-        columnVisibilityModel={commonHiddenColumns}
-        onFilterChange={handleFilterChange}
-        {...dataGridComparisonProps}
-      />
+      <DataGridWrapper {...gridProps} rows={systems.data ?? []} loading={systems.isLoading} />
+      {selected && <PeriodMeasurements system={selected} selectYear onClose={close} />}
     </PageLayout>
   );
 }

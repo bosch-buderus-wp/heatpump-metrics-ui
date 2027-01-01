@@ -4,12 +4,12 @@ import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CHART_COLORS } from "../../../lib/chartTheme";
 import { formatDate } from "../../../lib/dateFormatting";
-import { analyzeHeatingLoad, type HeatingLoadDailyValue } from "../../../lib/heatingLoad";
+import type { HeatingLoadAnalysis } from "../../../lib/heatingLoad";
 import { generateCurvePoints } from "../../../lib/regressionUtils";
 import { ChartUtilityFrame } from "../layout/ChartUtilityFrame";
 
 interface HeatingLoadChartProps {
-  values: HeatingLoadDailyValue[];
+  analysis?: HeatingLoadAnalysis | null;
   systemName: string;
   designTemperature: number | null;
   declaredLoad: number | null;
@@ -17,7 +17,7 @@ interface HeatingLoadChartProps {
 }
 
 export function HeatingLoadChart({
-  values,
+  analysis,
   systemName,
   designTemperature,
   declaredLoad,
@@ -26,11 +26,14 @@ export function HeatingLoadChart({
   const { t, i18n } = useTranslation();
   const chartRef = useRef<HTMLDivElement>(null);
   const locale = i18n.resolvedLanguage || i18n.language;
-  const analysis = useMemo(
-    () => analyzeHeatingLoad(values, designTemperature),
-    [values, designTemperature],
-  );
-  const { points, regression, estimate, minTemperature, maxTemperature, extrapolation } = analysis;
+  const {
+    points = [],
+    regression,
+    estimate,
+    minTemperature,
+    maxTemperature,
+    extrapolation,
+  } = analysis ?? {};
   const hasDeclaredLoad = declaredLoad != null && Number.isFinite(declaredLoad) && declaredLoad > 0;
   const showDeclared =
     hasDeclaredLoad && designTemperature != null && Number.isFinite(designTemperature);
@@ -105,8 +108,8 @@ export function HeatingLoadChart({
         {t("heatingLoad.dataSummary", {
           name: systemName,
           count: points.length,
-          start: analysis.startDate ? formatDate(analysis.startDate, locale) : "",
-          end: analysis.endDate ? formatDate(analysis.endDate, locale) : "",
+          start: analysis?.startDate ? formatDate(analysis.startDate, locale) : "",
+          end: analysis?.endDate ? formatDate(analysis.endDate, locale) : "",
           min: minTemperature?.toFixed(1),
           max: maxTemperature?.toFixed(1),
         })}

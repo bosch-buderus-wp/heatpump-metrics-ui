@@ -22,17 +22,26 @@ vi.mock("@nivo/scatterplot", () => ({
   }) => <Tooltip node={{ serieId: "point", data: { x: 0, y: 2, date: "2026-01-02" } }} />,
 }));
 
-const values = [
-  { date: "2026-01-02", outdoor_temperature_c: 1, thermal_energy_heating_kwh: 24 },
-  { date: "2026-02-03", outdoor_temperature_c: 2, thermal_energy_heating_kwh: 24 },
-];
+const analysis = {
+  points: [
+    { date: "2026-01-02", x: 1, y: 1 },
+    { date: "2026-02-03", x: 2, y: 1 },
+  ],
+  startDate: "2026-01-02",
+  endDate: "2026-02-03",
+  minTemperature: 1,
+  maxTemperature: 2,
+  regression: null,
+  estimate: null,
+  extrapolation: null,
+};
 
 describe("HeatingLoadChart dates", () => {
   it("formats the period and tooltip in the selected language", () => {
     locale.language = "de";
     const { rerender } = render(
       <HeatingLoadChart
-        values={values}
+        analysis={analysis}
         systemName="Haus"
         designTemperature={null}
         declaredLoad={null}
@@ -45,7 +54,7 @@ describe("HeatingLoadChart dates", () => {
     locale.language = "en";
     rerender(
       <HeatingLoadChart
-        values={values}
+        analysis={analysis}
         systemName="Haus"
         designTemperature={null}
         declaredLoad={null}

@@ -15,18 +15,3 @@ export function familyPath(path: string, family: string): string {
   params.set("family", family);
   return `${pathname}?${params}`;
 }
-
-// Evict public results after changing a system's family so cached rows cannot
-// temporarily keep the system in its previous family's charts.
-export const PUBLIC_FAMILY_QUERY_KEYS = new Set([
-  "homeStats",
-  "systems-with-location",
-  "yearly",
-  "daily",
-  "measurement_deltas_view",
-  "monthly_all_for_az_energy",
-  "sample_daily_values_view_by_outdoor_temperature",
-  "building-comparison",
-  "building-comparison-heating-season",
-  "insights-monthly",
-]);

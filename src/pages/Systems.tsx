@@ -1,19 +1,18 @@
 import type { GridFilterModel } from "@mui/x-data-grid";
-import { useQuery } from "@tanstack/react-query";
+
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SystemsGeoMap } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
 import { PageLayout } from "../components/common/layout";
-import { useModelFamily } from "../hooks/useModelFamily";
+import { useSystemsWithLocation } from "../hooks/useSystemsWithLocation";
 import { applyGridFilterModel } from "../lib/filterModelUtils";
 import { createFilterValueResolver } from "../lib/filterValueResolver";
-import { supabase } from "../lib/supabaseClient";
+
 import { getBaseSystemColumns } from "../lib/tableHelpers";
 import type { HeatingSystemWithLocation } from "../types/database.types";
 
 export default function Systems() {
-  const { family } = useModelFamily();
   const { t } = useTranslation();
   const [filterModel, setFilterModel] = useState<GridFilterModel | undefined>(undefined);
 
@@ -24,18 +23,7 @@ export default function Systems() {
     [columns],
   );
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["systems-with-location", family],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("heating_systems_with_location_view")
-        .select("*")
-        .eq("model_family_id", family)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as HeatingSystemWithLocation[];
-    },
-  });
+  const { data, isLoading, error } = useSystemsWithLocation();
 
   // Handle clicking on a map marker - filter the data grid
   const handleSystemClick = useCallback((heatingIds: string[]) => {

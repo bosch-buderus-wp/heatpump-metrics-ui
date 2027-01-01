@@ -18,6 +18,7 @@ export type MetricMode = "cop" | "energy";
 
 // Interface for data that can be displayed in the AZ chart
 export interface ChartDataRow {
+  heating_id?: string | null;
   [key: string]: string | number | null | undefined;
   az?: number | null;
   az_heating?: number | null;

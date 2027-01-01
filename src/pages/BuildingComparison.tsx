@@ -3,93 +3,66 @@ import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CategoryBarChart, HeatingSeasonChart } from "../components/common/charts";
+import { DataGridWrapper } from "../components/common/data-grid";
 import { ChartFullscreenPanel, ChartUtilityFrame, PageLayout } from "../components/common/layout";
 import { MonthYearPicker } from "../components/form";
-import { useModelFamily } from "../hooks/useModelFamily";
-import { useSystemConsumptionRows } from "../hooks/useSystemConsumptionMode";
-import {
-  createEnergyStandardChartData,
-  createEnergyStandardFlowTemperatureData,
-  createHeatingSeasonWeekData,
-  filterHeatingDemandRows,
-} from "../lib/buildingEnergyComparison";
+import { useComparisonSelection } from "../hooks/useComparisonSelection";
+import { buildingBars, createHeatingSeasonWeekData } from "../lib/buildingEnergyComparison";
 import { formatDate } from "../lib/dateFormatting";
 import { supabase } from "../lib/supabaseClient";
-import type { Database } from "../types/database.types";
+import { PeriodMeasurements } from "./PeriodMeasurements";
 
-type MonthlyValue = Database["public"]["Views"]["monthly_values_view"]["Row"];
-type DailyValue = Database["public"]["Views"]["daily_values_view"]["Row"];
-const WINTER_MONTHS = new Set([1, 2, 3, 10, 11, 12]);
-const DAILY_VALUES_PAGE_SIZE = 1_500;
-const DAILY_VALUES_SELECT =
-  "date,heating_id,heated_area_m2,thermal_energy_heating_kwh,building_energy_standard";
-
-async function fetchHeatingSeasonRows(year: number, family: string): Promise<DailyValue[]> {
-  const rows: DailyValue[] = [];
-
-  for (let from = 0; ; from += DAILY_VALUES_PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("daily_values_view")
-      .select(DAILY_VALUES_SELECT)
-      .eq("model_family_id", family)
-      .gte("date", `${year}-01-01`)
-      .lt("date", `${year + 1}-01-01`)
-      .order("date", { ascending: true })
-      .order("heating_id", { ascending: true })
-      .range(from, from + DAILY_VALUES_PAGE_SIZE - 1);
-
-    if (error) throw error;
-
-    const page = data as DailyValue[];
-    rows.push(...page);
-
-    if (page.length < DAILY_VALUES_PAGE_SIZE) return rows;
-  }
-}
-
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 export default function BuildingComparison() {
-  const { family } = useModelFamily();
+  const { systems, selected, close, gridProps, ids, family, enabled } = useComparisonSelection();
   const { t, i18n } = useTranslation();
   const [month, setMonth] = useState(0);
   const [year, setYear] = useState(dayjs().year());
-
-  const { data, isLoading, error } = useQuery<MonthlyValue[]>({
-    queryKey: ["building-comparison", year, family],
-    queryFn: async () => {
+  const now = dayjs();
+  const comparison = useQuery({
+    queryKey: ["building-comparison", family, ids, year, zone, now.format("YYYY-MM")],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase
-        .from("monthly_values_view")
-        .select("*")
-        .eq("model_family_id", family)
-        .eq("year", year);
-
+        .rpc("get_building_comparison", {
+          p_model_family: family,
+          p_system_ids: ids,
+          p_year: year,
+          p_viewer_timezone: zone,
+        })
+        .abortSignal(signal);
       if (error) throw error;
-      return data as MonthlyValue[];
+      return data;
     },
   });
-  const displayData = useSystemConsumptionRows(data, "month");
-  const {
-    data: heatingSeasonRows,
-    isLoading: isHeatingSeasonLoading,
-    error: heatingSeasonError,
-  } = useQuery<DailyValue[]>({
-    queryKey: ["building-comparison-heating-season", year, family],
-    queryFn: () => fetchHeatingSeasonRows(year, family),
+  const season = useQuery({
+    queryKey: ["building-comparison-heating-season", family, ids, year],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("get_heating_season_weeks", {
+          p_model_family: family,
+          p_system_ids: ids,
+          p_year: year,
+        })
+        .abortSignal(signal);
+      if (error) throw error;
+      return data;
+    },
   });
   const chartData = useMemo(
-    () => createEnergyStandardChartData(filterHeatingDemandRows(displayData, year, month), t),
-    [displayData, month, t, year],
+    () => buildingBars(comparison.data, month, t),
+    [comparison.data, month, t],
   );
   const flowTemperatureData = useMemo(
-    () =>
-      createEnergyStandardFlowTemperatureData(
-        displayData?.filter((row) => row.month != null && WINTER_MONTHS.has(row.month)),
-        t,
-      ),
-    [displayData, t],
+    () => buildingBars(comparison.data, null, t),
+    [comparison.data, t],
   );
   const heatingSeasonData = useMemo(
-    () => createHeatingSeasonWeekData(heatingSeasonRows, year, t),
-    [heatingSeasonRows, year, t],
+    () => createHeatingSeasonWeekData(season.data, year, t),
+    [season.data, year, t],
   );
   const heatingDemandPeriod = useMemo(() => {
     const now = new Date();
@@ -102,7 +75,7 @@ export default function BuildingComparison() {
       });
     }
 
-    const lastCompletedMonth = year === now.getFullYear() ? now.getMonth() : 11;
+    const lastCompletedMonth = year === now.getFullYear() ? now.getMonth() - 1 : 11;
     if (lastCompletedMonth < 0) return t("buildingComparison.heatingDemandPeriodNone", { year });
 
     return t("buildingComparison.heatingDemandPeriodAll", {
@@ -130,10 +103,13 @@ export default function BuildingComparison() {
       titleKey="buildingComparison.title"
       infoKey="buildingComparison.info"
       infoAfterChartControls
-      error={error ?? heatingSeasonError}
+      error={systems.error ?? comparison.error ?? season.error}
       chartControls={timePicker}
       chart={
-        <ChartUtilityFrame isLoading={isLoading} utility={<span>{heatingDemandPeriod}</span>}>
+        <ChartUtilityFrame
+          isLoading={systems.isLoading || comparison.isFetching}
+          utility={<span>{heatingDemandPeriod}</span>}
+        >
           <CategoryBarChart
             data={chartData}
             valueLabel={t("buildingComparison.heatingDemandPerArea")}
@@ -147,7 +123,7 @@ export default function BuildingComparison() {
         <p className="muted">{t("buildingComparison.flowTemperatureInfo")}</p>
         <ChartFullscreenPanel title={t("buildingComparison.flowTemperatureTitle")}>
           <ChartUtilityFrame
-            isLoading={isLoading}
+            isLoading={systems.isLoading || comparison.isFetching}
             utility={<span>{t("buildingComparison.flowTemperaturePeriod", { year })}</span>}
           >
             <CategoryBarChart
@@ -162,13 +138,17 @@ export default function BuildingComparison() {
         <p className="muted">{t("buildingComparison.heatingSeasonInfo")}</p>
         <ChartFullscreenPanel title={t("buildingComparison.heatingSeasonTitle")}>
           <ChartUtilityFrame
-            isLoading={isHeatingSeasonLoading}
+            isLoading={systems.isLoading || season.isFetching}
             utility={<span>{t("buildingComparison.heatingSeasonPeriod", { year })}</span>}
           >
             <HeatingSeasonChart data={heatingSeasonData} />
           </ChartUtilityFrame>
         </ChartFullscreenPanel>
       </section>
+      <DataGridWrapper {...gridProps} rows={systems.data ?? []} loading={systems.isLoading} />
+      {selected && (
+        <PeriodMeasurements system={selected} period={{ kind: "yearly", year }} onClose={close} />
+      )}
     </PageLayout>
   );
 }

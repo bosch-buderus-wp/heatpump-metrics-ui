@@ -199,13 +199,15 @@ describe("public model families", () => {
     "/az-energy-evaluation",
     "/az-temp-evaluation",
     "/heating-curve",
+    "/heating-electricity",
+    "/heating-load",
   ])("scopes every request and cache key on %s", async (path) => {
     const client = mount(`${path}?family=cs8800`);
     await waitFor(() => expect(client.isFetching()).toBe(0));
     const dataRequests = requests.filter(({ table }) => !table.startsWith("model_"));
     expect(dataRequests.length).toBeGreaterThan(0);
     for (const request of dataRequests) {
-      if (request.args) expect(request.args.model_family).toBe("cs8800");
+      if (request.args) expect(request.args.p_model_family).toBe("cs8800");
       else
         expect(request.filters).toContainEqual([
           request.table === "measurements" || request.table === "monthly_values"

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PUBLIC_FAMILY_QUERY_KEYS } from "../lib/modelFamilies";
+import { refreshMetrics } from "../lib/metricsCache";
 import { supabase } from "../lib/supabaseClient";
 import type { Database } from "../types/database.types";
 
@@ -38,12 +38,7 @@ export function useCreateSystem(userId: string | undefined) {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.removeQueries({
-        predicate: (query) => PUBLIC_FAMILY_QUERY_KEYS.has(String(query.queryKey[0])),
-      });
-      queryClient.invalidateQueries({ queryKey: ["heating_system", userId] });
-    },
+    onSuccess: () => refreshMetrics(queryClient, { kind: "system", userId }),
   });
 }
 
@@ -62,12 +57,7 @@ export function useUpdateSystem(userId: string | undefined, heatingId: string | 
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
-      queryClient.removeQueries({
-        predicate: (query) => PUBLIC_FAMILY_QUERY_KEYS.has(String(query.queryKey[0])),
-      });
-      queryClient.invalidateQueries({ queryKey: ["heating_system", userId] });
-    },
+    onSuccess: () => refreshMetrics(queryClient, { kind: "system", userId }),
   });
 }
 
@@ -80,14 +70,7 @@ export function useDeleteSystem(userId: string | undefined, heatingId: string | 
       const { error } = await supabase.from("heating_systems").delete().eq("heating_id", heatingId);
       if (error) throw error;
     },
-    onSuccess: () => {
-      queryClient.removeQueries({
-        predicate: (query) => PUBLIC_FAMILY_QUERY_KEYS.has(String(query.queryKey[0])),
-      });
-      queryClient.invalidateQueries({ queryKey: ["heating_system", userId] });
-      queryClient.invalidateQueries({ queryKey: ["monthly_values"] });
-      queryClient.invalidateQueries({ queryKey: ["measurements"] });
-    },
+    onSuccess: () => refreshMetrics(queryClient, { kind: "system", userId, deleted: true }),
   });
 }
 
