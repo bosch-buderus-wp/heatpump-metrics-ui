@@ -742,6 +742,7 @@ export type Database = {
           electrical_energy_heating_kwh: number | null;
         }[];
       };
+      sample_daily_values_by_temperature_and_system: Database["public"]["Functions"]["sample_daily_values_view_by_outdoor_temperature"];
       sample_daily_values_view_by_outdoor_temperature: {
         Args: {
           current_user_id?: string;
