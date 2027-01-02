@@ -33,23 +33,34 @@ vi.mock("../../components/common/charts", () => ({
 }));
 vi.mock("../../components/common/data-grid", () => ({
   DataGridWrapper: ({
+    toolbarStart,
     rows,
     onUpdateFilterGroup,
     onSetActiveGroup,
   }: {
+    toolbarStart: React.ReactNode;
     rows: unknown[];
-    onUpdateFilterGroup: (group: number, model: GridFilterModel) => void;
+    onUpdateFilterGroup?: (group: number, model: GridFilterModel) => void;
     onSetActiveGroup: (group: number) => void;
   }) => (
-    <button
-      type="button"
-      onClick={() => {
-        onUpdateFilterGroup(2, { items: [{ field: "name", operator: "equals", value: "Beta" }] });
-        onSetActiveGroup(2);
-      }}
-    >
-      {rows.length} systems
-    </button>
+    <>
+      {toolbarStart}
+      {onUpdateFilterGroup ? (
+        <button
+          type="button"
+          onClick={() => {
+            onUpdateFilterGroup(2, {
+              items: [{ field: "name", operator: "equals", value: "Beta" }],
+            });
+            onSetActiveGroup(2);
+          }}
+        >
+          {rows.length} systems
+        </button>
+      ) : (
+        <output>{JSON.stringify(rows)}</output>
+      )}
+    </>
   ),
 }));
 it("loads chart aggregates only, compares filtered IDs and uses the active group for the histogram", async () => {
@@ -72,6 +83,16 @@ it("loads chart aggregates only, compares filtered IDs and uses the active group
       expect.objectContaining({ p_system_ids: ["b"], p_distribution: false }),
     ),
   );
+  const requests = rpc.mock.calls.length;
+  fireEvent.click(screen.getByText("nav.measurements"));
+  await waitFor(() =>
+    expect(JSON.parse(screen.getByRole("status").textContent ?? "[]")).toEqual([
+      expect.objectContaining({ hour: 0, az: 4, group: "Filter 1" }),
+      expect.objectContaining({ hour: 0, az: 4, group: "Filter 2" }),
+    ]),
+  );
+  fireEvent.click(screen.getByText("nav.systems"));
+  expect(rpc.mock.calls).toHaveLength(requests);
   fireEvent.click(screen.getByText("charts.distribution"));
   await screen.findByText("Histogram b");
   expect(rpc).toHaveBeenLastCalledWith(

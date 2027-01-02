@@ -67,10 +67,12 @@ vi.mock("../../components/common/charts", () => ({
 
 vi.mock("../../components/common/data-grid", () => ({
   DataGridWrapper: ({
+    toolbarStart,
     rows,
     activeFilterModel,
     onFilterModelChange,
   }: {
+    toolbarStart: React.ReactNode;
     rows: unknown[];
     activeFilterModel?: { items?: Array<{ field: string; operator: string; value?: unknown }> };
     onFilterModelChange?: (model: {
@@ -78,6 +80,7 @@ vi.mock("../../components/common/data-grid", () => ({
     }) => void;
   }) => (
     <div className="MuiDataGrid-root" data-testid="data-grid">
+      {toolbarStart}
       <div>DataGrid with {rows.length} rows</div>
       <div data-testid="active-filter-count">{activeFilterModel?.items?.length ?? 0}</div>
       <button
@@ -158,5 +161,10 @@ describe("AzTempEvaluation Filter Functionality", () => {
       }),
     );
     expect(await screen.findByText("Chart with 1 points")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("nav.measurements"));
+    expect(screen.getByText("DataGrid with 1 rows")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("nav.systems"));
+    expect(screen.getByTestId("active-filter-count")).toHaveTextContent("1");
+    expect(mockRpc).toHaveBeenCalledTimes(2);
   });
 });

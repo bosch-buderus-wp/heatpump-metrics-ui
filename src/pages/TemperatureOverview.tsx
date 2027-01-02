@@ -1,14 +1,23 @@
-import { useMemo } from "react";
+import type { GridFilterModel } from "@mui/x-data-grid";
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AzScatterChart, HeatingCurveChart } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
+import { GridViewToggle } from "../components/common/data-grid/GridViewToggle";
 import { PageLayout, useSession } from "../components/common/layout";
 import { useSystemConsumptionRows } from "../hooks/useSystemConsumptionMode";
 import { useSystemGrid } from "../hooks/useSystemGrid";
 import { useTemperatureSample } from "../hooks/useTemperatureSample";
+import { type ScatterSelection, scatterPoints } from "../lib/scatterPoints";
 import { calculateAz } from "../lib/systemConsumption";
+import { getAllDataGridColumns } from "../lib/tableHelpers";
 import { PeriodMeasurements } from "./PeriodMeasurements";
 
 export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "azTempEvaluation" }) {
+  const { t, i18n } = useTranslation();
+  const [gridView, setGridView] = useState<"systems" | "measurements">("systems");
+  const [selection, setSelection] = useState<ScatterSelection>({ mode: "outdoor", heating: true });
+  const [filter, setFilter] = useState<GridFilterModel>({ items: [] });
   const { session } = useSession();
   const currentUserId = session?.user.id ?? null;
   const { systems, selected, close, activeSystems, gridProps } = useSystemGrid();
@@ -31,6 +40,31 @@ export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "az
       }));
   }, [rows, systems.data, activeSystems]);
   const az = variant === "azTempEvaluation";
+  const measurements = az && gridView === "measurements";
+  const visible = useMemo(
+    () => (measurements ? scatterPoints(points, selection) : []),
+    [measurements, points, selection],
+  );
+  const columns = useMemo(() => {
+    const c = getAllDataGridColumns(t, i18n?.resolvedLanguage);
+    return [
+      c.name,
+      c.date,
+      c.azHeating,
+      c.az,
+      c.outdoorTemperature,
+      c.flowTemperature,
+      {
+        ...c.flowTemperature,
+        field: "delta",
+        headerName: t("charts.temperatureDelta"),
+        description: t("charts.temperatureDelta"),
+        width: 240,
+        valueFormatter: (value: number | null) => (value == null ? "-" : `${value.toFixed(1)} K`),
+      },
+    ];
+  }, [t, i18n]);
+  const toggle = az && <GridViewToggle gridView={gridView} onChange={setGridView} />;
   return (
     <PageLayout
       titleKey={`${variant}.title`}
@@ -40,13 +74,36 @@ export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "az
       showSystemConsumptionToggle={az}
       chart={
         az ? (
-          <AzScatterChart data={points} currentUserId={currentUserId} />
+          <AzScatterChart
+            onSelectionChange={setSelection}
+            data={points}
+            currentUserId={currentUserId}
+          />
         ) : (
           <HeatingCurveChart data={points} currentUserId={currentUserId} />
         )
       }
     >
-      <DataGridWrapper {...gridProps} rows={systems.data ?? []} loading={systems.isLoading} />
+      {measurements ? (
+        <DataGridWrapper
+          key="measurements"
+          toolbarStart={toggle}
+          rows={visible}
+          columns={columns}
+          getRowId={(row) => `${row.heating_id}-${row.date}-${row.user_id}`}
+          loading={sample.isFetching}
+          activeFilterModel={filter}
+          onFilterModelChange={setFilter}
+        />
+      ) : (
+        <DataGridWrapper
+          key="systems"
+          toolbarStart={toggle}
+          {...gridProps}
+          rows={systems.data ?? []}
+          loading={systems.isLoading}
+        />
+      )}
       {selected && <PeriodMeasurements system={selected} onClose={close} />}
     </PageLayout>
   );

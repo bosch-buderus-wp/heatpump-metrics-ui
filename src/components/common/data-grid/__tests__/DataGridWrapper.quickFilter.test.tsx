@@ -7,6 +7,19 @@ vi.mock("../../layout/Layout", () => ({
 }));
 
 describe("DataGridWrapper quick filter", () => {
+  it("offers print and CSV export in the toolbar menu", async () => {
+    render(
+      <DataGridWrapper
+        rows={[{ id: "1" }]}
+        columns={[{ field: "id" }]}
+        getRowId={(row) => row.id}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "toolbar.export" }));
+    expect(await screen.findByRole("menuitem", { name: "toolbar.print" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "toolbar.downloadCsv" })).toBeInTheDocument();
+  });
+
   it("propagates searched rows to chart consumers", async () => {
     const onFilterChange = vi.fn();
 

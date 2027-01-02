@@ -1,12 +1,12 @@
 import { Button, ButtonGroup, Tooltip } from "@mui/material";
 import { ResponsiveScatterPlot } from "@nivo/scatterplot";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChartLegend } from "../../../hooks/useChartLegend";
 import { CHART_COLORS } from "../../../lib/chartTheme";
-import { filterRealisticDataForCharts } from "../../../lib/dataQuality";
 import { formatDate } from "../../../lib/dateFormatting";
 import { generateLoessCurvePoints, loessSmooth } from "../../../lib/regressionUtils";
+import { type ScatterSelection, scatterPoints } from "../../../lib/scatterPoints";
 import { ChartUtilityFrame } from "../layout/ChartUtilityFrame";
 import { CollapsibleChartStats } from "../layout/CollapsibleChartStats";
 
@@ -31,14 +31,15 @@ interface ScatterPointData {
   user_id?: string | null;
 }
 
-type TemperatureMode = "outdoor" | "flow" | "delta";
+type TemperatureMode = ScatterSelection["mode"];
 
 interface AzScatterChartProps {
   data: ScatterDataPoint[];
+  onSelectionChange?: (selection: ScatterSelection) => void;
   currentUserId?: string | null;
 }
 
-export function AzScatterChart({ data, currentUserId }: AzScatterChartProps) {
+export function AzScatterChart({ data, currentUserId, onSelectionChange }: AzScatterChartProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n?.resolvedLanguage || i18n?.language || "de";
   const barColor = CHART_COLORS.primary;
@@ -78,51 +79,19 @@ export function AzScatterChart({ data, currentUserId }: AzScatterChartProps) {
     clickableIds: [azTotalKey, azHeatingKey],
   });
 
+  useEffect(() => {
+    onSelectionChange?.({ mode: temperatureMode, heating: activeKey === azHeatingKey });
+  }, [onSelectionChange, temperatureMode, activeKey, azHeatingKey]);
+
   // Transform data for scatter plot - create both series but only populate the active one
   const { scatterData, loessSmoother } = useMemo(() => {
     if (!data || data.length === 0)
       return { scatterData: [], activePoints: [], loessSmoother: null };
 
-    // Filter out unrealistic data before processing
-    const realisticData = filterRealisticDataForCharts(data);
-
-    // Determine which AZ values to use based on active key
-    const useAzHeating = activeKey === azHeatingKey;
-
-    // Filter and transform data points
-    const points = realisticData
-      .map((row) => {
-        const azValue = useAzHeating ? row.az_heating : row.az;
-        const outdoor = row.outdoor_temperature_c;
-        const flow = row.flow_temperature_c;
-
-        // Calculate x value based on temperature mode
-        let xValue: number | null = null;
-        if (temperatureMode === "outdoor") {
-          xValue = outdoor ?? null;
-        } else if (temperatureMode === "flow") {
-          xValue = flow ?? null;
-        } else if (temperatureMode === "delta") {
-          if (flow != null && outdoor != null) {
-            xValue = flow - outdoor;
-          }
-        }
-
-        // Only include points with valid az and temperature values
-        if (azValue != null && azValue > 0 && xValue != null) {
-          return {
-            x: xValue,
-            y: azValue,
-            heating_id: row.heating_id,
-            name: row.name,
-            date: row.date,
-            user_id: row.user_id,
-          };
-        }
-        return null;
-      })
-      .filter((p) => p !== null);
-
+    const points = scatterPoints(data, {
+      mode: temperatureMode,
+      heating: activeKey === azHeatingKey,
+    });
     // Create LOESS smoother for both curve and stats predictions
     const smoother = points.length >= 3 ? loessSmooth(points, 0.25) : null;
 
@@ -142,7 +111,7 @@ export function AzScatterChart({ data, currentUserId }: AzScatterChartProps) {
 
     // Return scatter series with curve overlay
     // Always include both azTotalKey and azHeatingKey series (empty if not active)
-    const scatterSeries = [
+    const scatterSeries: { id: string; data: ScatterPointData[] }[] = [
       {
         id: azTotalKey,
         data: activeKey === azTotalKey ? otherPoints : [],

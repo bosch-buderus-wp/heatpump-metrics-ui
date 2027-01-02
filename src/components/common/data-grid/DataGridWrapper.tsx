@@ -3,7 +3,7 @@ import { IconButton } from "@mui/material";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { DataGrid, type GridColDef, type GridFilterModel, useGridApiRef } from "@mui/x-data-grid";
 import { deDE } from "@mui/x-data-grid/locales";
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { useDataGridFilter } from "../../../hooks/useDataGridFilter";
 import { applyGridFilterModel, countActiveFilterItems } from "../../../lib/filterModelUtils";
 import { createFilterValueResolver } from "../../../lib/filterValueResolver";
@@ -11,6 +11,7 @@ import { useSession } from "../layout/Layout";
 import { DataGridToolbar } from "./DataGridToolbar";
 
 interface DataGridWrapperProps<T = Record<string, unknown>> {
+  toolbarStart?: ReactNode;
   rows: T[];
   columns: GridColDef[];
   loading?: boolean;
@@ -37,6 +38,7 @@ interface DataGridWrapperProps<T = Record<string, unknown>> {
 }
 
 export function DataGridWrapper<T = Record<string, unknown>>({
+  toolbarStart,
   rows,
   columns,
   loading = false,
@@ -199,6 +201,12 @@ export function DataGridWrapper<T = Record<string, unknown>>({
           loading={loading}
           getRowId={getRowId}
           initialState={{
+            filter: {
+              filterModel: {
+                items: [],
+                quickFilterValues: currentFilterModel.quickFilterValues ?? [],
+              },
+            },
             columns: {
               columnVisibilityModel: columnVisibilityModel || {},
             },
@@ -229,8 +237,12 @@ export function DataGridWrapper<T = Record<string, unknown>>({
           }}
           slotProps={{
             toolbar: {
+              toolbarStart,
               searchLabel,
-              userId: session?.user?.id,
+              userId:
+                comparisonFilterModel || columns.some((column) => column.field === "user_id")
+                  ? session?.user?.id
+                  : undefined,
               comparisonMode,
               activeGroup,
               filterGroup1Count:
@@ -240,7 +252,7 @@ export function DataGridWrapper<T = Record<string, unknown>>({
                 filterGroup2Count ||
                 (activeGroup === 2 ? countActiveFilterItems(currentFilterModel) : 0),
               onFilterGroup1Click: handleFilterGroup1Click,
-              onFilterGroup2Click: handleFilterGroup2Click,
+              onFilterGroup2Click: onSetActiveGroup ? handleFilterGroup2Click : undefined,
               onClearFilterGroup2,
               columns: columnsWithActions,
               comparisonFilterModel,

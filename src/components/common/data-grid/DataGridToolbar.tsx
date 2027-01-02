@@ -1,12 +1,25 @@
 import CancelIcon from "@mui/icons-material/Cancel";
+import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import PersonIcon from "@mui/icons-material/Person";
 import SearchIcon from "@mui/icons-material/Search";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
-import { Badge, Box, Divider, InputAdornment, TextField, Tooltip, Typography } from "@mui/material";
+import {
+  Badge,
+  Box,
+  Divider,
+  InputAdornment,
+  Menu,
+  MenuItem,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import { styled } from "@mui/material/styles";
 import {
   ColumnsPanelTrigger,
+  ExportCsv,
+  ExportPrint,
   type GridColDef,
   type GridFilterModel,
   QuickFilter,
@@ -16,12 +29,13 @@ import {
   Toolbar,
   ToolbarButton,
 } from "@mui/x-data-grid";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CHART_COLORS } from "../../../lib/chartTheme";
 import { MultiFilterPanel } from "./MultiFilterPanel";
 
 interface DataGridToolbarInternalProps {
+  toolbarStart?: ReactNode;
   searchLabel?: string;
   userId?: string | null;
   // Comparison mode props
@@ -71,6 +85,7 @@ const StyledTextField = styled(TextField)<{
 }));
 
 function DataGridToolbarInternal({
+  toolbarStart,
   searchLabel,
   userId,
   comparisonMode = false,
@@ -87,6 +102,10 @@ function DataGridToolbarInternal({
   onFilterModelChange,
 }: DataGridToolbarInternalProps) {
   const { t } = useTranslation();
+  const triggerId = useId();
+  const menuId = useId();
+  const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
+  const exportMenuOpen = Boolean(exportAnchor);
   const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
   const targetModel = comparisonFilterModel ?? filterModel;
   const isFiltered = targetModel.items.some(
@@ -113,7 +132,8 @@ function DataGridToolbarInternal({
   };
 
   return (
-    <Toolbar>
+    <Toolbar style={{ overflowX: "auto" }}>
+      {toolbarStart && <Box sx={{ mr: "auto", flexShrink: 0 }}>{toolbarStart}</Box>}
       <Tooltip title={t("toolbar.columns")}>
         <ColumnsPanelTrigger render={<ToolbarButton />}>
           <ViewColumnIcon fontSize="small" />
@@ -153,37 +173,39 @@ function DataGridToolbarInternal({
         </Box>
       </Tooltip>
 
-      <Tooltip title={t("toolbar.filter2")}>
-        <Box
-          sx={{
-            border: activeGroup === 2 ? `2px solid ${CHART_COLORS.group2}` : "none",
-            borderRadius: 1,
-            opacity: comparisonMode ? 1 : 0.5,
-            display: "inline-flex",
-          }}
-        >
-          <ToolbarButton
-            aria-label={t("toolbar.filter2")}
-            disabled={!onFilterGroup2Click}
-            onClick={(event: MouseEvent<HTMLElement>) => {
-              onFilterGroup2Click?.();
-              setFilterAnchorEl(event.currentTarget);
+      {onFilterGroup2Click && (
+        <Tooltip title={t("toolbar.filter2")}>
+          <Box
+            sx={{
+              border: activeGroup === 2 ? `2px solid ${CHART_COLORS.group2}` : "none",
+              borderRadius: 1,
+              opacity: comparisonMode ? 1 : 0.5,
+              display: "inline-flex",
             }}
           >
-            <Badge badgeContent={filterGroup2Count} color="success" variant="dot">
-              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                <FilterListIcon fontSize="small" sx={{ color: CHART_COLORS.group2 }} />
-                <Typography
-                  variant="caption"
-                  sx={{ color: CHART_COLORS.group2, fontWeight: "bold" }}
-                >
-                  2
-                </Typography>
-              </Box>
-            </Badge>
-          </ToolbarButton>
-        </Box>
-      </Tooltip>
+            <ToolbarButton
+              aria-label={t("toolbar.filter2")}
+              disabled={!onFilterGroup2Click}
+              onClick={(event: MouseEvent<HTMLElement>) => {
+                onFilterGroup2Click?.();
+                setFilterAnchorEl(event.currentTarget);
+              }}
+            >
+              <Badge badgeContent={filterGroup2Count} color="success" variant="dot">
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                  <FilterListIcon fontSize="small" sx={{ color: CHART_COLORS.group2 }} />
+                  <Typography
+                    variant="caption"
+                    sx={{ color: CHART_COLORS.group2, fontWeight: "bold" }}
+                  >
+                    2
+                  </Typography>
+                </Box>
+              </Badge>
+            </ToolbarButton>
+          </Box>
+        </Tooltip>
+      )}
 
       {comparisonMode && onClearFilterGroup2 && (
         <Tooltip title={t("toolbar.clearFilter2")}>
@@ -192,6 +214,46 @@ function DataGridToolbarInternal({
           </ToolbarButton>
         </Tooltip>
       )}
+
+      <Divider orientation="vertical" variant="middle" flexItem sx={{ mx: 0.5 }} />
+
+      <Tooltip title={t("toolbar.export")}>
+        <ToolbarButton
+          aria-label={t("toolbar.export")}
+          id={triggerId}
+          aria-controls={exportMenuOpen ? menuId : undefined}
+          aria-haspopup="true"
+          aria-expanded={exportMenuOpen ? "true" : undefined}
+          onClick={(event) => setExportAnchor(event.currentTarget)}
+        >
+          <FileDownloadIcon fontSize="small" />
+        </ToolbarButton>
+      </Tooltip>
+
+      <Menu
+        id={menuId}
+        anchorEl={exportAnchor}
+        open={exportMenuOpen}
+        onClose={() => setExportAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{
+          list: {
+            "aria-labelledby": triggerId,
+          },
+        }}
+      >
+        <ExportPrint render={<MenuItem />} onClick={() => setExportAnchor(null)}>
+          {t("toolbar.print")}
+        </ExportPrint>
+        <ExportCsv
+          options={{ utf8WithBom: true, delimiter: ";" }}
+          render={<MenuItem />}
+          onClick={() => setExportAnchor(null)}
+        >
+          {t("toolbar.downloadCsv")}
+        </ExportCsv>
+      </Menu>
 
       {userId && (
         <>

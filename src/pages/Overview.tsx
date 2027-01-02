@@ -3,12 +3,14 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AzBarChart, HistogramChart } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
+import { GridViewToggle } from "../components/common/data-grid/GridViewToggle";
 import { ChartUtilityFrame, PageLayout } from "../components/common/layout";
 import { MetricModeToggle, ViewModeToggle } from "../components/ui";
 import { type Period, useOverviewChart } from "../hooks/useOverviewChart";
 import { useSystemGrid } from "../hooks/useSystemGrid";
 import { formatDate } from "../lib/dateFormatting";
 import { DailyMeasurements } from "./DailyMeasurements";
+import { OverviewMeasurements } from "./OverviewMeasurements";
 import { PeriodMeasurements } from "./PeriodMeasurements";
 
 type ViewMode = "timeSeries" | "distribution";
@@ -20,6 +22,7 @@ const months = Array.from({ length: 12 }, (_, i) => String(i + 1));
 export function Overview({ period, children }: { period: Period; children: ReactNode }) {
   const { t, i18n } = useTranslation();
   const locale = i18n?.resolvedLanguage || i18n?.language || "de";
+  const [gridView, setGridView] = useState<"systems" | "measurements">("systems");
   const [completeOnly, setCompleteOnly] = useState(false);
   const disabled = period.kind === "daily" && !period.day;
   const [viewMode, setViewMode] = useState<ViewMode>("timeSeries");
@@ -62,6 +65,7 @@ export function Overview({ period, children }: { period: Period; children: React
             indexFormatter: (date: string) => formatDate(date, locale, { day: "2-digit" }),
           }
         : { indexField: "month", indexLabel: "common.month", indexValues: months };
+  const toggle = <GridViewToggle gridView={gridView} onChange={setGridView} />;
   return (
     <PageLayout
       titleKey={`${period.kind}.title`}
@@ -93,12 +97,28 @@ export function Overview({ period, children }: { period: Period; children: React
         )
       }
     >
-      <DataGridWrapper
-        rows={rows}
-        {...gridProps}
-        loading={systems.isLoading || gridLoading}
-        comparisonFilterModel={filters.filterGroup2}
-      />
+      {gridView === "measurements" ? (
+        <OverviewMeasurements
+          key={viewMode}
+          toolbarStart={toggle}
+          indexField={index.indexField}
+          distribution={distribution}
+          metricMode={metricMode}
+          series={series}
+          comparison={comparison}
+          histogramDataSource={histogramDataSource}
+          rows={rows}
+          loading={loading}
+        />
+      ) : (
+        <DataGridWrapper
+          toolbarStart={toggle}
+          rows={rows}
+          {...gridProps}
+          loading={systems.isLoading || gridLoading}
+          comparisonFilterModel={filters.filterGroup2}
+        />
+      )}
       {selected &&
         (period.kind === "daily" ? (
           <DailyMeasurements system={selected} date={period.day} onClose={close} />
