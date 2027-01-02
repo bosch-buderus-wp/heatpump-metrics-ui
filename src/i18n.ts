@@ -112,9 +112,9 @@ const resources = {
         electricalEnergyHeating: "Stromverbrauch (Heizung)",
         openFullscreen: "Diagramm vergrößern",
         closeFullscreen: "Vollbild schließen",
-        excludeSystemConsumption: "AZ ohne Systemverbrauch",
+        excludeSystemConsumption: "AZ ohne Nebenverbraucher",
         systemConsumptionHint:
-          "Zieht geschätzte 25 W Systemverbrauch vom gesamten und vom Heizstrom ab.",
+          "Für die Nebenverbraucher werden pauschal 25 W vom Gesamtstrom und vom Heizstrom abgezogen.",
       },
       toolbar: {
         columns: "Spalten anzeigen/verbergen",
