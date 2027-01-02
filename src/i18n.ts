@@ -25,6 +25,12 @@ const resources = {
         footer:
           "Mach mit und trage deine Daten unter <0>Meine Anlage</0> ein! Zuvor lest bitte noch den <1>Mitmach-Guide</1>.",
       },
+      myMeasurements: {
+        hourly: "Stundenwerte",
+        noSystem: "Du hast noch keine Anlage angelegt.",
+        switchFamily: "Zur Modellfamilie meiner Anlage wechseln",
+        chooseDay: "Bitte wähle einen Tag aus.",
+      },
       nav: {
         home: "Start",
         monthly: "Monatswerte",
@@ -38,6 +44,7 @@ const resources = {
         azEnergyEvaluation: "AZ-Jahresenergie",
         heatingCurve: "Heizkurve",
         heatingLoad: "Heizlast",
+        myMeasurements: "Meine Messwerte",
         myAccount: "Mein Konto",
         login: "Anmelden",
         logout: "Abmelden",
@@ -191,8 +198,8 @@ const resources = {
         heatedArea: "Heizfläche",
         thermalEnergy: "Wärmeenergie",
         electricalEnergy: "El. Energie",
-        thermalEnergyHeating: "Wärmeenergie Heizung",
-        electricalEnergyHeating: "El. Energie Heizung",
+        thermalEnergyHeating: "Wärmeenergie (Heizung)",
+        electricalEnergyHeating: "El. Energie (Heizung)",
         hints: {
           az: "Verhältnis von erzeugter Wärmeenergie zur eingesetzten elektrischen Energie (inklusive Heizung, Warmwasser und Kühlung)",
           azHeating:
@@ -600,6 +607,12 @@ const resources = {
         footer:
           "Join us and add your data under <0>My Account</0>! Please read the <1>Participation Guide</1> first.",
       },
+      myMeasurements: {
+        hourly: "Hourly values",
+        noSystem: "You have not added a system yet.",
+        switchFamily: "Switch to my system’s model family",
+        chooseDay: "Please select a day.",
+      },
       nav: {
         home: "Home",
         monthly: "Monthly Values",
@@ -613,6 +626,7 @@ const resources = {
         azEnergyEvaluation: "COP-Yearly Energy",
         heatingCurve: "Heating Curve",
         heatingLoad: "Heating Load",
+        myMeasurements: "My measurements",
         myAccount: "My Account",
         login: "Login",
         logout: "Logout",

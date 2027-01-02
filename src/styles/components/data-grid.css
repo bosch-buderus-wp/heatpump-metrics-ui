@@ -1,6 +1,6 @@
 /* MUI DataGrid overrides */
-.MuiDataGrid-root {
-  font-size: var(--font-xs);
+.data-grid-container .MuiDataGrid-root {
+  font-size: 0.8125rem;
   border: 1px solid var(--border-color) !important;
   border-radius: var(--radius-md) !important;
   background: var(--bg-white);

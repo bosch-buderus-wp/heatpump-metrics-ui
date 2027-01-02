@@ -1,8 +1,7 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import type { GridFilterModel } from "@mui/x-data-grid";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DataGridWrapper } from "../components/common/data-grid";
 import { useSession } from "../components/common/layout/Layout";
@@ -10,7 +9,7 @@ import { ConfirmDialog } from "../components/ui";
 import { useDeleteMeasurement } from "../hooks/useDeleteOperations";
 import { useModelFamily } from "../hooks/useModelFamily";
 import { useSystemConsumptionRows } from "../hooks/useSystemConsumptionMode";
-import type { SystemRow } from "../hooks/useSystemsWithLocation";
+
 import { hasHighEnergyDelta } from "../lib/dataQuality";
 import { supabase } from "../lib/supabaseClient";
 import { commonHiddenColumns, getTimeSeriesColumns } from "../lib/tableHelpers";
@@ -21,16 +20,16 @@ type MeasurementDeltaRow = Database["public"]["Views"]["measurement_deltas_view"
 export function DailyMeasurements({
   system,
   date,
-  onClose,
+  toolbarStart,
 }: {
-  system: SystemRow;
+  system: Database["public"]["Tables"]["heating_systems"]["Row"];
   date: string;
-  onClose: () => void;
+  toolbarStart?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { family } = useModelFamily();
   const owner = useSession().session?.user.id;
-  const allowed = !!owner && owner === system.user_id;
+  const allowed = !!owner && owner === system.user_id && system.model_family_id === family;
   const [filter, setFilter] = useState<GridFilterModel>({ items: [] });
   const columns = useMemo(() => getTimeSeriesColumns(t, "time"), [t]);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -99,29 +98,22 @@ export function DailyMeasurements({
 
   if (!allowed) return null;
   return (
-    <Dialog open fullWidth maxWidth="xl" onClose={onClose}>
-      <DialogTitle>
-        {system.name} · {date}
-      </DialogTitle>
-      <DialogContent>
-        {(error || deleteMutation.error) && (
-          <div role="alert">{(error ?? deleteMutation.error)?.message}</div>
-        )}
-        <DataGridWrapper
-          rows={displayData ?? []}
-          columns={columns}
-          loading={isLoading}
-          getRowId={(row) => row.id as string}
-          columnVisibilityModel={commonHiddenColumns}
-          activeFilterModel={filter}
-          onFilterModelChange={setFilter}
-          onDeleteRow={handleDeleteClick}
-          deleteDisabled={deleteMutation.isPending}
-        />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t("common.close")}</Button>
-      </DialogActions>
+    <>
+      {(error || deleteMutation.error) && (
+        <div role="alert">{(error ?? deleteMutation.error)?.message}</div>
+      )}
+      <DataGridWrapper
+        toolbarStart={toolbarStart}
+        rows={displayData ?? []}
+        columns={columns}
+        loading={isLoading}
+        getRowId={(row) => row.id as string}
+        columnVisibilityModel={commonHiddenColumns}
+        activeFilterModel={filter}
+        onFilterModelChange={setFilter}
+        onDeleteRow={handleDeleteClick}
+        deleteDisabled={deleteMutation.isPending}
+      />
       <ConfirmDialog
         open={deleteDialogOpen}
         title={t("deleteConfirm.deleteMeasurement")}
@@ -131,6 +123,6 @@ export function DailyMeasurements({
         isLoading={deleteMutation.isPending}
         loadingText={t("deleteConfirm.deleting")}
       />
-    </Dialog>
+    </>
   );
 }

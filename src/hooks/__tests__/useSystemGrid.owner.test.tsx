@@ -1,6 +1,6 @@
-import type { GridRenderCellParams } from "@mui/x-data-grid";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { useGridView } from "../../components/common/data-grid/GridViewToggle";
 import { useSystemGrid } from "../useSystemGrid";
 
 const auth = vi.hoisted(() => ({ userId: "me" as string | null }));
@@ -18,29 +18,23 @@ vi.mock("../useSystemsWithLocation", () => ({
   }),
 }));
 function Grid() {
-  const { gridProps, systems, selected } = useSystemGrid();
-  const column = gridProps.columns[gridProps.columns.length - 1];
+  const { gridProps } = useSystemGrid();
+  const { mine, toggle } = useGridView(true);
   return (
     <>
-      {column.field === "measurements" &&
-        systems.data?.map((row) => (
-          <div key={row.heating_id} data-testid={row.heating_id}>
-            {column.renderCell?.({ row, tabIndex: 0 } as GridRenderCellParams)}
-          </div>
-        ))}
-      <output>{selected?.heating_id}</output>
+      {toggle}
+      <output>{mine ? "mine" : "public"}</output>
+      <span data-testid="columns">{gridProps.columns.map((c) => c.field).join(",")}</span>
     </>
   );
 }
-it("shows the last-column icon only on owned rows and closes details after sign-out", () => {
+it("offers an owner view instead of a row action and hides it on sign-out", () => {
   const view = render(<Grid />);
-  expect(screen.getAllByRole("button")).toHaveLength(1);
-  expect(screen.getByTestId("other")).toBeEmptyDOMElement();
-  expect(screen.getByTestId("unknown")).toBeEmptyDOMElement();
-  fireEvent.click(screen.getByRole("button", { name: "nav.measurements" }));
+  expect(screen.getByTestId("columns")).not.toHaveTextContent("measurements");
+  fireEvent.click(screen.getByRole("button", { name: "nav.myMeasurements" }));
   expect(screen.getByRole("status")).toHaveTextContent("mine");
   auth.userId = null;
   view.rerender(<Grid />);
-  expect(screen.queryByRole("button")).toBeNull();
-  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  expect(screen.queryByRole("button", { name: "nav.myMeasurements" })).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent("public");
 });

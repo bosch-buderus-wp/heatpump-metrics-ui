@@ -26,10 +26,6 @@ export const commonHiddenColumns: Record<string, boolean> = {
   used_for_heating: false,
   used_for_dhw: false,
   used_for_cooling: false,
-  electrical_energy_kwh: false,
-  electrical_energy_heating_kwh: false,
-  thermal_energy_kwh: false,
-  thermal_energy_heating_kwh: false,
 };
 
 import {
@@ -188,7 +184,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
     date: {
       field: "date",
       headerName: t("common.date"),
-      width: 120,
+      width: 100,
       valueFormatter: (value: string | null) => (value ? formatDate(value, locale) : "-"),
     },
     time: {
@@ -203,7 +199,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "az",
       headerName: t("tableHeaders.az"),
       description: t("tableHeaders.hints.az"),
-      width: 150,
+      width: 140,
       type: "number",
       valueGetter: (_value, row) => {
         // If az is already in the row (from views like daily_values_view), use it directly
@@ -218,7 +214,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "azHeating",
       headerName: t("tableHeaders.azHeating"),
       description: t("tableHeaders.hints.azHeating"),
-      width: 160,
+      width: 140,
       type: "number",
       valueGetter: (_value, row) => {
         // If az_heating is already in the row (from views like daily_values_view), use it directly
@@ -235,7 +231,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "outdoor_temperature_c",
       headerName: t("tableHeaders.outdoorTemperature"),
       description: t("tableHeaders.hints.outdoorTemperature"),
-      width: 130,
+      width: 100,
       type: "number",
       valueFormatter: (value: number | null) => (value != null ? `${value.toFixed(1)} °C` : "-"),
     },
@@ -243,7 +239,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "flow_temperature_c",
       headerName: t("tableHeaders.flowTemperature"),
       description: t("tableHeaders.hints.flowTemperature"),
-      width: 130,
+      width: 105,
       type: "number",
       valueFormatter: (value: number | null) => (value != null ? `${value.toFixed(1)} °C` : "-"),
     },
@@ -253,7 +249,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "thermal_energy_kwh",
       headerName: t("tableHeaders.thermalEnergy"),
       description: t("tableHeaders.hints.thermalEnergy"),
-      width: 120,
+      width: 110,
       type: "number",
       valueFormatter: (value: number | null) => (value != null ? `${value.toFixed(1)} kWh` : "-"),
     },
@@ -261,7 +257,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "electrical_energy_kwh",
       headerName: t("tableHeaders.electricalEnergy"),
       description: t("tableHeaders.hints.electricalEnergy"),
-      width: 120,
+      width: 100,
       type: "number",
       valueFormatter: (value: number | null) => (value != null ? `${value.toFixed(1)} kWh` : "-"),
     },
@@ -269,7 +265,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "thermal_energy_heating_kwh",
       headerName: t("tableHeaders.thermalEnergyHeating"),
       description: t("tableHeaders.hints.thermalEnergyHeating"),
-      width: 120,
+      width: 140,
       type: "number",
       valueFormatter: (value: number | null) => (value != null ? `${value.toFixed(1)} kWh` : "-"),
     },
@@ -334,7 +330,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "building_construction_year",
       headerName: t("systemForm.buildingConstructionYear"),
       description: t("tableHeaders.hints.buildingConstructionYear"),
-      width: 80,
+      width: 60,
       type: "number",
       valueGetter: (_value, row) =>
         row.heating_systems?.building_construction_year ?? row.building_construction_year ?? null,
@@ -344,7 +340,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "design_outdoor_temp_c",
       headerName: t("systemForm.designOutdoorTemp"),
       description: t("tableHeaders.hints.designOutdoorTemp"),
-      width: 150,
+      width: 100,
       type: "number",
       valueGetter: (_value, row) =>
         row.heating_systems?.design_outdoor_temp_c ?? row.design_outdoor_temp_c ?? null,
@@ -363,14 +359,14 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
     country: {
       field: "country",
       headerName: t("systemForm.country"),
-      width: 120,
+      width: 100,
       valueGetter: (_value, row) => row.heating_systems?.country ?? row.country ?? "-",
     },
     buildingEnergyStandard: {
       field: "building_energy_standard",
       headerName: t("systemForm.buildingEnergyStandard"),
       description: t("tableHeaders.hints.buildingEnergyStandard"),
-      width: 180,
+      width: 140,
       valueGetter: (_value, row) =>
         row.heating_systems?.building_energy_standard ?? row.building_energy_standard,
       valueFormatter: (value: string) => getBuildingEnergyStandardLabel(t, value),
@@ -385,7 +381,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "used_for_heating",
       headerName: t("systemForm.usedForHeating"),
       description: t("tableHeaders.hints.usedForHeating"),
-      width: 100,
+      width: 70,
       type: "boolean",
       valueGetter: (_value, row) =>
         row.heating_systems?.used_for_heating ?? row.used_for_heating ?? null,
@@ -394,7 +390,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "used_for_dhw",
       headerName: t("systemForm.usedForDhw"),
       description: t("tableHeaders.hints.usedForDhw"),
-      width: 120,
+      width: 90,
       type: "boolean",
       valueGetter: (_value, row) => row.heating_systems?.used_for_dhw ?? row.used_for_dhw ?? null,
     },
@@ -402,7 +398,7 @@ export function getAllDataGridColumns(t: TFunction, locale = "de"): Record<strin
       field: "used_for_cooling",
       headerName: t("systemForm.usedForCooling"),
       description: t("tableHeaders.hints.usedForCooling"),
-      width: 100,
+      width: 70,
       type: "boolean",
       valueGetter: (_value, row) =>
         row.heating_systems?.used_for_cooling ?? row.used_for_cooling ?? null,
@@ -441,7 +437,6 @@ export function getBaseSystemColumns(t: TFunction): GridColDef[] {
 /**
  * Get standard column set for time-series pages (Yearly, Monthly, Daily, AzTempEvaluation)
  * These pages share most columns but differ in their time column
- * Note: Energy columns are included but hidden by default via commonHiddenColumns
  */
 export function getTimeSeriesColumns(
   t: TFunction,
@@ -450,9 +445,9 @@ export function getTimeSeriesColumns(
 ): GridColDef[] {
   const cols = getAllDataGridColumns(t, locale);
   return [
-    ...getBaseSystemColumns(t).slice(0, 1), // user_id
+    cols.dataQuality,
     cols[timeColumn],
-    ...getBaseSystemColumns(t).slice(1), // rest of system columns
+    ...getBaseSystemColumns(t).filter(({ field }) => field !== "user_id"),
     cols.az,
     cols.azHeating,
     cols.thermalEnergy,
@@ -461,6 +456,5 @@ export function getTimeSeriesColumns(
     cols.electricalEnergyHeating,
     cols.outdoorTemperature,
     cols.flowTemperature,
-    cols.dataQuality, // Data quality warning column first
   ];
 }

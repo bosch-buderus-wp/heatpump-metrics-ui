@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeatingElectricityChart } from "../components/common/charts/HeatingElectricityChart";
 import { DataGridWrapper } from "../components/common/data-grid";
+import { useGridView } from "../components/common/data-grid/GridViewToggle";
 import { PageLayout } from "../components/common/layout";
 import { useSession } from "../components/common/layout/Layout";
 import { useActiveSystemFilter } from "../hooks/useChartSettings";
@@ -14,8 +15,8 @@ import { applyGridFilterModel } from "../lib/filterModelUtils";
 import { createFilterValueResolver } from "../lib/filterValueResolver";
 import { prepareHeatingElectricityDays } from "../lib/heatingElectricityComparison";
 import { supabase } from "../lib/supabaseClient";
-
 import { getBaseSystemColumns } from "../lib/tableHelpers";
+import { OwnerMeasurements } from "./MyMeasurements";
 
 const SYSTEM_FIELDS = new Set([
   "user_id",
@@ -27,6 +28,7 @@ const SYSTEM_FIELDS = new Set([
 ]);
 
 export default function HeatingElectricity() {
+  const { mine, toggle } = useGridView();
   const { family } = useModelFamily();
   const { session } = useSession();
   const { t } = useTranslation();
@@ -146,20 +148,25 @@ export default function HeatingElectricity() {
           {t("heatingElectricity.clearSelection")}
         </Button>
       )}
-      <DataGridWrapper
-        rows={comparisonSystems}
-        searchLabel={t("heatingElectricity.searchSystem")}
-        columns={columns}
-        loading={systems.isLoading}
-        getRowId={(row) => row.heating_id}
-        activeFilterModel={filterModel}
-        onFilterModelChange={setFilterModel}
-        selectedRowId={selectedId}
-        onSelectRow={(row) => setChosenId(row.heating_id)}
-        columnVisibilityModel={Object.fromEntries(
-          columns.map(({ field }) => [field, field !== "user_id" && SYSTEM_FIELDS.has(field)]),
-        )}
-      />
+      {mine ? (
+        <OwnerMeasurements toolbarStart={toggle} />
+      ) : (
+        <DataGridWrapper
+          toolbarStart={toggle}
+          rows={comparisonSystems}
+          searchLabel={t("heatingElectricity.searchSystem")}
+          columns={columns}
+          loading={systems.isLoading}
+          getRowId={(row) => row.heating_id}
+          activeFilterModel={filterModel}
+          onFilterModelChange={setFilterModel}
+          selectedRowId={selectedId}
+          onSelectRow={(row) => setChosenId(row.heating_id)}
+          columnVisibilityModel={Object.fromEntries(
+            columns.map(({ field }) => [field, field !== "user_id" && SYSTEM_FIELDS.has(field)]),
+          )}
+        />
+      )}
     </PageLayout>
   );
 }

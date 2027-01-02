@@ -4,17 +4,19 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CategoryBarChart, HeatingSeasonChart } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
+import { useGridView } from "../components/common/data-grid/GridViewToggle";
 import { ChartFullscreenPanel, ChartUtilityFrame, PageLayout } from "../components/common/layout";
 import { MonthYearPicker } from "../components/form";
 import { useComparisonSelection } from "../hooks/useComparisonSelection";
 import { buildingBars, createHeatingSeasonWeekData } from "../lib/buildingEnergyComparison";
 import { formatDate } from "../lib/dateFormatting";
 import { supabase } from "../lib/supabaseClient";
-import { PeriodMeasurements } from "./PeriodMeasurements";
+import { OwnerMeasurements } from "./MyMeasurements";
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 export default function BuildingComparison() {
-  const { systems, selected, close, gridProps, ids, family, enabled } = useComparisonSelection();
+  const { mine, toggle } = useGridView();
+  const { systems, gridProps, ids, family, enabled } = useComparisonSelection();
   const { t, i18n } = useTranslation();
   const [month, setMonth] = useState(0);
   const [year, setYear] = useState(dayjs().year());
@@ -145,9 +147,18 @@ export default function BuildingComparison() {
           </ChartUtilityFrame>
         </ChartFullscreenPanel>
       </section>
-      <DataGridWrapper {...gridProps} rows={systems.data ?? []} loading={systems.isLoading} />
-      {selected && (
-        <PeriodMeasurements system={selected} period={{ kind: "yearly", year }} onClose={close} />
+      {mine ? (
+        <OwnerMeasurements
+          toolbarStart={toggle}
+          period={month ? { kind: "monthly", year, month } : { kind: "yearly", year }}
+        />
+      ) : (
+        <DataGridWrapper
+          toolbarStart={toggle}
+          {...gridProps}
+          rows={systems.data ?? []}
+          loading={systems.isLoading}
+        />
       )}
     </PageLayout>
   );

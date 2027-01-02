@@ -79,6 +79,11 @@ export function Layout({ children }: LayoutProps) {
                 </NavLink>
                 <NavLink to={familyPath("/heating-curve", family)}>{t("nav.heatingCurve")}</NavLink>
                 <NavLink to={familyPath("/heating-load", family)}>{t("nav.heatingLoad")}</NavLink>
+                {session && (
+                  <NavLink to={familyPath("/my-measurements", family)}>
+                    {t("nav.myMeasurements")}
+                  </NavLink>
+                )}
                 <NavLink to={familyPath("/my-account", family)}>{t("nav.myAccount")}</NavLink>
               </nav>
               <div className="actions">

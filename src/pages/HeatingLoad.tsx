@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HeatingLoadChart } from "../components/common/charts/HeatingLoadChart";
 import { DataGridWrapper } from "../components/common/data-grid";
+import { useGridView } from "../components/common/data-grid/GridViewToggle";
 import { PageLayout } from "../components/common/layout";
 import { useSession } from "../components/common/layout/Layout";
 import { useActiveSystemFilter } from "../hooks/useChartSettings";
@@ -10,10 +11,12 @@ import { useModelFamily } from "../hooks/useModelFamily";
 import { useSystemsWithLocation } from "../hooks/useSystemsWithLocation";
 import { supabase } from "../lib/supabaseClient";
 import { getBaseSystemColumns } from "../lib/tableHelpers";
+import { OwnerMeasurements } from "./MyMeasurements";
 
 import "../styles/components/heating-load.css";
 
 export default function HeatingLoad() {
+  const { mine, toggle } = useGridView();
   const { family } = useModelFamily();
   const { session } = useSession();
   const { t } = useTranslation();
@@ -65,27 +68,32 @@ export default function HeatingLoad() {
       }
     >
       <p className="muted">{t("heatingLoad.selectSystem")}</p>
-      <DataGridWrapper
-        rows={systems.data ?? []}
-        columns={columns}
-        loading={systems.isLoading}
-        getRowId={(row) => row.heating_id}
-        activeFilterModel={filterModel}
-        onFilterModelChange={setFilterModel}
-        selectedRowId={selectedSystem?.heating_id}
-        onSelectRow={(row) => setChosenId(row.heating_id)}
-        columnVisibilityModel={{
-          user_id: false,
-          sw_idu: false,
-          sw_odu: false,
-          building_construction_year: false,
-          building_type: false,
-          building_energy_standard: false,
-          used_for_heating: false,
-          used_for_dhw: false,
-          used_for_cooling: false,
-        }}
-      />
+      {mine ? (
+        <OwnerMeasurements toolbarStart={toggle} />
+      ) : (
+        <DataGridWrapper
+          toolbarStart={toggle}
+          rows={systems.data ?? []}
+          columns={columns}
+          loading={systems.isLoading}
+          getRowId={(row) => row.heating_id}
+          activeFilterModel={filterModel}
+          onFilterModelChange={setFilterModel}
+          selectedRowId={selectedSystem?.heating_id}
+          onSelectRow={(row) => setChosenId(row.heating_id)}
+          columnVisibilityModel={{
+            user_id: false,
+            sw_idu: false,
+            sw_odu: false,
+            building_construction_year: false,
+            building_type: false,
+            building_energy_standard: false,
+            used_for_heating: false,
+            used_for_dhw: false,
+            used_for_cooling: false,
+          }}
+        />
+      )}
     </PageLayout>
   );
 }

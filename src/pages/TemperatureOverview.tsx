@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AzScatterChart, HeatingCurveChart } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
-import { GridViewToggle } from "../components/common/data-grid/GridViewToggle";
+import { useGridView } from "../components/common/data-grid/GridViewToggle";
 import { PageLayout, useSession } from "../components/common/layout";
 import { useSystemConsumptionRows } from "../hooks/useSystemConsumptionMode";
 import { useSystemGrid } from "../hooks/useSystemGrid";
@@ -11,16 +11,17 @@ import { useTemperatureSample } from "../hooks/useTemperatureSample";
 import { type ScatterSelection, scatterPoints } from "../lib/scatterPoints";
 import { calculateAz } from "../lib/systemConsumption";
 import { getAllDataGridColumns } from "../lib/tableHelpers";
-import { PeriodMeasurements } from "./PeriodMeasurements";
+import { OwnerMeasurements } from "./MyMeasurements";
 
 export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "azTempEvaluation" }) {
+  const az = variant === "azTempEvaluation";
+  const { mine, measurements, toggle } = useGridView(az);
   const { t, i18n } = useTranslation();
-  const [gridView, setGridView] = useState<"systems" | "measurements">("systems");
   const [selection, setSelection] = useState<ScatterSelection>({ mode: "outdoor", heating: true });
   const [filter, setFilter] = useState<GridFilterModel>({ items: [] });
   const { session } = useSession();
   const currentUserId = session?.user.id ?? null;
-  const { systems, selected, close, activeSystems, gridProps } = useSystemGrid();
+  const { systems, activeSystems, gridProps } = useSystemGrid();
   const sample = useTemperatureSample(activeSystems, currentUserId);
   const rows = useSystemConsumptionRows(sample.data, "day");
   const points = useMemo(() => {
@@ -39,8 +40,7 @@ export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "az
         az_heating: calculateAz(row.thermal_energy_heating_kwh, row.electrical_energy_heating_kwh),
       }));
   }, [rows, systems.data, activeSystems]);
-  const az = variant === "azTempEvaluation";
-  const measurements = az && gridView === "measurements";
+
   const visible = useMemo(
     () => (measurements ? scatterPoints(points, selection) : []),
     [measurements, points, selection],
@@ -64,7 +64,6 @@ export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "az
       },
     ];
   }, [t, i18n]);
-  const toggle = az && <GridViewToggle gridView={gridView} onChange={setGridView} />;
   return (
     <PageLayout
       titleKey={`${variant}.title`}
@@ -84,7 +83,9 @@ export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "az
         )
       }
     >
-      {measurements ? (
+      {mine ? (
+        <OwnerMeasurements toolbarStart={toggle} />
+      ) : measurements ? (
         <DataGridWrapper
           key="measurements"
           toolbarStart={toggle}
@@ -104,7 +105,6 @@ export function TemperatureOverview({ variant }: { variant: "heatingCurve" | "az
           loading={systems.isLoading}
         />
       )}
-      {selected && <PeriodMeasurements system={selected} onClose={close} />}
     </PageLayout>
   );
 }

@@ -15,6 +15,7 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Monthly from "./pages/Monthly";
 import MyAccount from "./pages/MyAccount";
+import MyMeasurements from "./pages/MyMeasurements";
 import Privacy from "./pages/Privacy";
 import Systems from "./pages/Systems";
 import Terms from "./pages/Terms";
@@ -47,6 +48,7 @@ function FamilyApp() {
         <Route path="/heating-curve" element={<HeatingCurve />} />
         <Route path="/heating-load" element={<HeatingLoad />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/my-measurements" element={<MyMeasurements />} />
         <Route path="/my-account" element={<MyAccount />} />
         <Route path="/auth/callback" element={<AuthCallback />} />
         <Route path="/terms" element={<Terms />} />

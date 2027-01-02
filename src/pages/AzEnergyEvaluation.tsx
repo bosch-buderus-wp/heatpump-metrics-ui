@@ -5,11 +5,12 @@ import {
   type YearlyEnergyScatterDataPoint,
 } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
+import { useGridView } from "../components/common/data-grid/GridViewToggle";
 import { PageLayout, useSession } from "../components/common/layout";
 import { useComparisonSelection } from "../hooks/useComparisonSelection";
 import { useSystemConsumptionMode } from "../hooks/useSystemConsumptionMode";
 import { supabase } from "../lib/supabaseClient";
-import { PeriodMeasurements } from "./PeriodMeasurements";
+import { OwnerMeasurements } from "./MyMeasurements";
 
 type AnnualPoint = Pick<YearlyEnergyScatterDataPoint, "x" | "y" | "coverage" | "monthCount"> & {
   heating_id: string;
@@ -18,8 +19,9 @@ type AnnualPoint = Pick<YearlyEnergyScatterDataPoint, "x" | "y" | "coverage" | "
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export default function AzEnergyEvaluation() {
+  const { mine, toggle } = useGridView();
   const { session } = useSession();
-  const { systems, selected, close, gridProps, ids, family, enabled } = useComparisonSelection();
+  const { systems, gridProps, ids, family, enabled } = useComparisonSelection();
   const { excludeSystemConsumption } = useSystemConsumptionMode();
   const now = new Date();
   const points = useQuery({
@@ -68,8 +70,16 @@ export default function AzEnergyEvaluation() {
       showSystemConsumptionToggle
       chart={<AzYearlyEnergyScatterChart data={scatterData} currentUserId={session?.user.id} />}
     >
-      <DataGridWrapper {...gridProps} rows={systems.data ?? []} loading={systems.isLoading} />
-      {selected && <PeriodMeasurements system={selected} selectYear onClose={close} />}
+      {mine ? (
+        <OwnerMeasurements toolbarStart={toggle} initialKind="yearly" />
+      ) : (
+        <DataGridWrapper
+          toolbarStart={toggle}
+          {...gridProps}
+          rows={systems.data ?? []}
+          loading={systems.isLoading}
+        />
+      )}
     </PageLayout>
   );
 }

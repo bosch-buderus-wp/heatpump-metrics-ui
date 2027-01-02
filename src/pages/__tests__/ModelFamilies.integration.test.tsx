@@ -7,7 +7,8 @@ import App from "../../App";
 import { ChartUtilityFrame } from "../../components/common/layout/ChartUtilityFrame";
 import { useChartLegend } from "../../hooks/useChartLegend";
 
-const { requests, delayed } = vi.hoisted(() => ({
+const { requests, delayed, auth } = vi.hoisted(() => ({
+  auth: { userId: null as string | null },
   delayed: { enabled: false, resolvers: new Map<string, (result: unknown) => void>() },
   requests: [] as { table: string; filters: unknown[][]; args?: Record<string, unknown> }[],
 }));
@@ -20,6 +21,14 @@ vi.mock("../../lib/supabaseClient", async () => {
         requests.push(request);
         const query = {
           select: () => query,
+          maybeSingle: async () => ({
+            data: {
+              heating_id: "mine",
+              user_id: "me",
+              model_family_id: "cs5800_6800",
+              name: "Test",
+            },
+          }),
           eq: (...args: unknown[]) => {
             request.filters.push(args);
             return query;
@@ -61,7 +70,10 @@ vi.mock("../../lib/supabaseClient", async () => {
         return Promise.resolve({ data: [], error: null });
       },
       auth: {
-        getSession: () => Promise.resolve({ data: { session: null } }),
+        getSession: () =>
+          Promise.resolve({
+            data: { session: auth.userId ? { user: { id: auth.userId } } : null },
+          }),
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       },
     },
@@ -96,15 +108,18 @@ vi.mock("../../components/common/charts", () => ({
 }));
 vi.mock("../../components/common/data-grid", () => ({
   DataGridWrapper: ({
+    toolbarStart,
     activeFilterModel,
     onFilterModelChange,
     rows = [],
   }: {
+    toolbarStart?: React.ReactNode;
     rows?: { name?: string }[];
     activeFilterModel?: GridFilterModel;
     onFilterModelChange?: (model: GridFilterModel) => void;
   }) => (
     <>
+      {toolbarStart}
       <span data-testid="grid-rows">{rows.map((row) => row.name).join(",")}</span>
       <button
         type="button"
@@ -145,6 +160,7 @@ function NavigationProbe({ destination }: { destination: string }) {
 
 beforeEach(() => {
   window.localStorage.removeItem("heatpump-metrics.modelFamily");
+  auth.userId = null;
   requests.length = 0;
   delayed.enabled = false;
   delayed.resolvers.clear();
@@ -239,6 +255,40 @@ describe("public model families", () => {
       if (query.queryKey[0] !== "model-catalog") expect(query.queryKey).toContain("cs8800");
     }
     expect(screen.getByLabelText("Modellfamilie", { selector: "select" })).toHaveValue("cs8800");
+  });
+  it("loads only the signed-in owner's measurements from the menu and chart grid", async () => {
+    auth.userId = "me";
+    mount("/yearly");
+    const mine = await screen.findByRole("button", { name: "Meine Messwerte" });
+    expect(requests.some((r) => r.table === "monthly_values_view")).toBe(false);
+    fireEvent.click(mine);
+    const checkView = async (table: string) => {
+      await waitFor(() =>
+        expect(requests.find((r) => r.table === table)?.filters).toEqual(
+          expect.arrayContaining([
+            ["user_id", "me"],
+            ["heating_id", "mine"],
+            ["model_family_id", "cs5800_6800"],
+          ]),
+        ),
+      );
+    };
+    await checkView("monthly_values_view");
+    fireEvent.click(screen.getByRole("button", { name: "Anlagen" }));
+    fireEvent.click(screen.getByRole("link", { name: "Meine Messwerte" }));
+    await checkView("daily_values_view");
+    fireEvent.click(screen.getByRole("button", { name: "Stundenwerte" }));
+    await checkView("measurement_deltas_view");
+    fireEvent.click(screen.getByRole("button", { name: "Monatswerte" }));
+    expect(screen.getByRole("combobox", { name: "Jahr" })).toBeInTheDocument();
+  });
+  it("does not fetch private measurements when signed out", async () => {
+    const client = mount("/my-measurements");
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.queryByRole("link", { name: "Meine Messwerte" })).toBeNull();
+    expect(requests.some((r) => r.table === "heating_systems" || r.table.endsWith("_view"))).toBe(
+      false,
+    );
   });
   it("shares the selected series, system filters and consumption correction across charts", async () => {
     const client = mount("/yearly");

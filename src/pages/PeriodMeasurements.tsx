@@ -1,17 +1,15 @@
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import type { GridFilterModel } from "@mui/x-data-grid";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DataGridWrapper } from "../components/common/data-grid";
 import { useSession } from "../components/common/layout/Layout";
-import { MonthYearPicker } from "../components/form";
-import { YearPicker } from "../components/form/YearPicker";
+
 import { useModelFamily } from "../hooks/useModelFamily";
 import type { Period } from "../hooks/useOverviewChart";
 import { useSystemConsumptionRows } from "../hooks/useSystemConsumptionMode";
-import type { SystemRow } from "../hooks/useSystemsWithLocation";
+
 import { hasHighDailyConsumption } from "../lib/dataQuality";
 import { supabase } from "../lib/supabaseClient";
 import { commonHiddenColumns, getTimeSeriesColumns } from "../lib/tableHelpers";
@@ -22,27 +20,19 @@ type Row = Views["daily_values_view"]["Row"] | Views["monthly_values_view"]["Row
 
 export function PeriodMeasurements({
   system,
-  period: fixedPeriod,
-  selectYear = false,
-  onClose,
+  period,
+  toolbarStart,
 }: {
-  system: SystemRow;
-  selectYear?: boolean;
-  period?: Exclude<Period, { kind: "daily" }>;
-  onClose: () => void;
+  system: Database["public"]["Tables"]["heating_systems"]["Row"];
+  period: Exclude<Period, { kind: "daily" }>;
+  toolbarStart?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const { family } = useModelFamily();
   const owner = useSession().session?.user.id;
-  const allowed = !!owner && owner === system.user_id;
+  const allowed = !!owner && owner === system.user_id && system.model_family_id === family;
   const locale = i18n.resolvedLanguage || i18n.language || "de";
   const [filter, setFilter] = useState<GridFilterModel>({ items: [] });
-  const [month, setMonth] = useState(() => ({ year: dayjs().year(), month: dayjs().month() + 1 }));
-  const period =
-    fixedPeriod ??
-    (selectYear
-      ? { kind: "yearly" as const, year: month.year }
-      : { kind: "monthly" as const, ...month });
   const monthly = period.kind === "monthly";
   const columns = useMemo(
     () => getTimeSeriesColumns(t, monthly ? "date" : "month", locale),
@@ -89,32 +79,18 @@ export function PeriodMeasurements({
   const rows = useSystemConsumptionRows(data, monthly ? "day" : "month");
   if (!allowed) return null;
   return (
-    <Dialog open fullWidth maxWidth="xl" onClose={onClose}>
-      <DialogTitle>
-        {system.name}
-        {fixedPeriod && ` · ${monthly ? `${period.month}/${period.year}` : period.year}`}
-      </DialogTitle>
-      <DialogContent>
-        {!fixedPeriod &&
-          (selectYear ? (
-            <YearPicker year={month.year} onChange={(year) => setMonth({ ...month, year })} />
-          ) : (
-            <MonthYearPicker {...month} onChange={setMonth} />
-          ))}
-        {error && <div role="alert">{error.message}</div>}
-        <DataGridWrapper
-          rows={rows ?? []}
-          columns={columns}
-          loading={isLoading}
-          getRowId={(row) => String("date" in row ? row.date : row.month)}
-          columnVisibilityModel={commonHiddenColumns}
-          activeFilterModel={filter}
-          onFilterModelChange={setFilter}
-        />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t("common.close")}</Button>
-      </DialogActions>
-    </Dialog>
+    <>
+      {error && <div role="alert">{error.message}</div>}
+      <DataGridWrapper
+        toolbarStart={toolbarStart}
+        rows={rows ?? []}
+        columns={columns}
+        loading={isLoading}
+        getRowId={(row) => String("date" in row ? row.date : row.month)}
+        columnVisibilityModel={commonHiddenColumns}
+        activeFilterModel={filter}
+        onFilterModelChange={setFilter}
+      />
+    </>
   );
 }
