@@ -108,7 +108,7 @@ export function MultiFilterPanel({
     model.items.length > 0 ? model.items : [createFilterItem(filterableColumns, [])];
 
   const updateItems = (items: GridFilterItem[]) => {
-    onChange({ items, logicOperator: GridLogicOperator.And });
+    onChange({ ...model, items, logicOperator: GridLogicOperator.And });
   };
 
   const updateItem = (index: number, patch: Partial<GridFilterItem>) => {

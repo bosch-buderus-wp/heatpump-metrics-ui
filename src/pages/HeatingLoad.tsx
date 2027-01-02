@@ -1,4 +1,3 @@
-import type { GridFilterModel } from "@mui/x-data-grid";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +5,7 @@ import { HeatingLoadChart } from "../components/common/charts/HeatingLoadChart";
 import { DataGridWrapper } from "../components/common/data-grid";
 import { PageLayout } from "../components/common/layout";
 import { useSession } from "../components/common/layout/Layout";
+import { useActiveSystemFilter } from "../hooks/useChartSettings";
 import { useModelFamily } from "../hooks/useModelFamily";
 import { useSystemsWithLocation } from "../hooks/useSystemsWithLocation";
 import { supabase } from "../lib/supabaseClient";
@@ -18,7 +18,7 @@ export default function HeatingLoad() {
   const { session } = useSession();
   const { t } = useTranslation();
   const [chosenId, setChosenId] = useState<string | null>(null);
-  const [filterModel, setFilterModel] = useState<GridFilterModel | undefined>(undefined);
+  const [filterModel, setFilterModel] = useActiveSystemFilter();
   const columns = useMemo(() => getBaseSystemColumns(t), [t]);
   const systems = useSystemsWithLocation();
   const selectedSystem =

@@ -201,18 +201,22 @@ export function DataGridWrapper<T = Record<string, unknown>>({
           loading={loading}
           getRowId={getRowId}
           initialState={{
-            filter: {
-              filterModel: {
-                items: [],
-                quickFilterValues: currentFilterModel.quickFilterValues ?? [],
-              },
-            },
             columns: {
               columnVisibilityModel: columnVisibilityModel || {},
             },
           }}
           disableColumnFilter
-          onFilterModelChange={handleFilterModelChange}
+          filterModel={
+            activeFilterModel && onFilterModelChangeFromProps
+              ? { items: [], quickFilterValues: currentFilterModel.quickFilterValues ?? [] }
+              : undefined
+          }
+          onFilterModelChange={(model) =>
+            handleFilterChange({
+              ...currentFilterModel,
+              quickFilterValues: model.quickFilterValues,
+            })
+          }
           pageSizeOptions={[10, 25, 50, 100]}
           disableRowSelectionOnClick={!onSelectRow}
           {...(onSelectRow

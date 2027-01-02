@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../../App";
+import { ChartUtilityFrame } from "../../components/common/layout/ChartUtilityFrame";
+import { useChartLegend } from "../../hooks/useChartLegend";
 
 const { requests, delayed } = vi.hoisted(() => ({
   delayed: { enabled: false, resolvers: new Map<string, (result: unknown) => void>() },
@@ -65,10 +67,27 @@ vi.mock("../../lib/supabaseClient", async () => {
     },
   };
 });
+function LegendProbe() {
+  const { activeKey, handleLegendClick } = useChartLegend({
+    azTotalKey: "total",
+    azHeatingKey: "heating",
+    outdoorTempLabel: "outdoor",
+    flowTempLabel: "flow",
+  });
+  return (
+    <button type="button" data-testid="series" onClick={() => handleLegendClick({ id: "total" })}>
+      {activeKey}
+    </button>
+  );
+}
 vi.mock("../../components/common/charts", () => ({
-  AzBarChart: () => null,
+  AzBarChart: () => <LegendProbe />,
   HistogramChart: () => null,
-  AzScatterChart: () => null,
+  AzScatterChart: () => (
+    <ChartUtilityFrame>
+      <LegendProbe />
+    </ChartUtilityFrame>
+  ),
   AzYearlyEnergyScatterChart: () => null,
   HeatingCurveChart: () => null,
   CategoryBarChart: () => null,
@@ -221,11 +240,25 @@ describe("public model families", () => {
     }
     expect(screen.getByLabelText("Modellfamilie", { selector: "select" })).toHaveValue("cs8800");
   });
+  it("shares the selected series, system filters and consumption correction across charts", async () => {
+    const client = mount("/yearly");
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    fireEvent.click(screen.getByTestId("grid-filter"));
+    fireEvent.click(screen.getByTestId("series"));
+    fireEvent.click(screen.getByRole("switch"));
+    for (const name of ["AZ-Temperatur", "Monatswerte", "Tageswerte", "Jahreswerte"]) {
+      fireEvent.click(screen.getByRole("link", { name }));
+      expect(screen.getByTestId("grid-filter")).toHaveTextContent("1");
+      expect(screen.getByTestId("series")).toHaveTextContent("total");
+      expect(screen.getByRole("switch")).toBeChecked();
+    }
+  });
   it("resets filters and the consumption correction on family changes, and retains the family when navigating", async () => {
     const client = mount("/yearly");
     await waitFor(() => expect(client.isFetching()).toBe(0));
     fireEvent.click(screen.getByTestId("grid-filter"));
     expect(screen.getByTestId("grid-filter")).toHaveTextContent("1");
+    fireEvent.click(screen.getByTestId("series"));
     const correction = screen.getByRole("switch");
     fireEvent.click(correction);
     expect(correction).toBeChecked();
@@ -233,6 +266,7 @@ describe("public model families", () => {
       target: { value: "cs8800" },
     });
     expect(screen.getByTestId("grid-filter")).toHaveTextContent("0");
+    expect(screen.getByTestId("series")).toHaveTextContent("heating");
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "Anlagen" }));
     expect(screen.getByLabelText("Modellfamilie", { selector: "select" })).toHaveValue("cs8800");

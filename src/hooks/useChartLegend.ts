@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { ComparisonDataGroup } from "../components/common/charts/AzBarChart";
 import { CHART_COLORS } from "../lib/chartTheme";
+import { useChartSeries } from "./useChartSettings";
 
 interface LegendItem {
   id: string;
@@ -37,7 +38,7 @@ export function useChartLegend(options: UseChartLegendOptions) {
   } = options;
 
   // Keep the selection independent of metric-specific and translated labels.
-  const [activeSeries, setActiveSeries] = useState<"total" | "heating">("heating");
+  const [activeSeries, setActiveSeries] = useChartSeries();
   const [showOutdoorTemp, setShowOutdoorTemp] = useState<boolean>(true);
   const [showFlowTemp, setShowFlowTemp] = useState<boolean>(true);
 
@@ -68,7 +69,7 @@ export function useChartLegend(options: UseChartLegendOptions) {
         setActiveSeries("heating");
       }
     },
-    [clickableIds, azTotalKey, azHeatingKey],
+    [clickableIds, azTotalKey, azHeatingKey, setActiveSeries],
   );
 
   // Generate legend items based on mode

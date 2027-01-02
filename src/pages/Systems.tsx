@@ -1,10 +1,9 @@
-import type { GridFilterModel } from "@mui/x-data-grid";
-
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { SystemsGeoMap } from "../components/common/charts";
 import { DataGridWrapper } from "../components/common/data-grid";
 import { PageLayout } from "../components/common/layout";
+import { useActiveSystemFilter } from "../hooks/useChartSettings";
 import { useSystemsWithLocation } from "../hooks/useSystemsWithLocation";
 import { applyGridFilterModel } from "../lib/filterModelUtils";
 import { createFilterValueResolver } from "../lib/filterValueResolver";
@@ -14,7 +13,7 @@ import type { HeatingSystemWithLocation } from "../types/database.types";
 
 export default function Systems() {
   const { t } = useTranslation();
-  const [filterModel, setFilterModel] = useState<GridFilterModel | undefined>(undefined);
+  const [filterModel, setFilterModel] = useActiveSystemFilter();
 
   // Define columns for Systems page
   const columns = useMemo(() => getBaseSystemColumns(t), [t]);
@@ -26,17 +25,20 @@ export default function Systems() {
   const { data, isLoading, error } = useSystemsWithLocation();
 
   // Handle clicking on a map marker - filter the data grid
-  const handleSystemClick = useCallback((heatingIds: string[]) => {
-    setFilterModel({
-      items: [
-        {
-          field: "heating_id",
-          operator: "isAnyOf",
-          value: heatingIds,
-        },
-      ],
-    });
-  }, []);
+  const handleSystemClick = useCallback(
+    (heatingIds: string[]) => {
+      setFilterModel({
+        items: [
+          {
+            field: "heating_id",
+            operator: "isAnyOf",
+            value: heatingIds,
+          },
+        ],
+      });
+    },
+    [setFilterModel],
+  );
 
   const filteredSystems = useMemo(
     () =>

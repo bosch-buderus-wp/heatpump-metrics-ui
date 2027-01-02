@@ -1,7 +1,8 @@
 import type { GridFilterModel } from "@mui/x-data-grid";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CHART_COLORS } from "../lib/chartTheme";
 import { countActiveFilterItems } from "../lib/filterModelUtils";
+import { useChartFilters } from "./useChartSettings";
 
 export interface ComparisonGroup {
   id: 1 | 2;
@@ -37,9 +38,11 @@ export interface UseComparisonFiltersReturn {
 }
 
 export function useComparisonFilters(): UseComparisonFiltersReturn {
-  const [filterGroup1, setFilterGroup1] = useState<GridFilterModel>({ items: [] });
-  const [filterGroup2, setFilterGroup2] = useState<GridFilterModel>({ items: [] });
-  const [activeGroup, setActiveGroup] = useState<1 | 2>(1);
+  const {
+    group1: [filterGroup1, setFilterGroup1],
+    group2: [filterGroup2, setFilterGroup2],
+    active: [activeGroup, setActiveGroup],
+  } = useChartFilters();
 
   // Auto-detect comparison mode: active when group 2 has filters
   const comparisonMode = useMemo(() => {

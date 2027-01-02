@@ -20,6 +20,27 @@ describe("DataGridWrapper quick filter", () => {
     expect(screen.getByRole("menuitem", { name: "toolbar.downloadCsv" })).toBeInTheDocument();
   });
 
+  it("keeps column filters when saving the quick search for navigation", async () => {
+    const onChange = vi.fn();
+    const items = [{ field: "name", operator: "contains", value: "Al" }];
+    render(
+      <DataGridWrapper
+        rows={[{ id: "1", name: "Alpha" }]}
+        columns={[{ field: "name" }]}
+        getRowId={(row) => row.id}
+        activeFilterModel={{ items }}
+        onFilterModelChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "toolbar.search" }));
+    fireEvent.change(screen.getByPlaceholderText("toolbar.searchPlaceholder"), {
+      target: { value: "Alpha" },
+    });
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith({ items, quickFilterValues: ["Alpha"] }),
+    );
+  });
+
   it("propagates searched rows to chart consumers", async () => {
     const onFilterChange = vi.fn();
 

@@ -1,5 +1,4 @@
 import { Button, Checkbox, FormControlLabel } from "@mui/material";
-import type { GridFilterModel } from "@mui/x-data-grid";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +6,7 @@ import { HeatingElectricityChart } from "../components/common/charts/HeatingElec
 import { DataGridWrapper } from "../components/common/data-grid";
 import { PageLayout } from "../components/common/layout";
 import { useSession } from "../components/common/layout/Layout";
+import { useActiveSystemFilter } from "../hooks/useChartSettings";
 import { useModelFamily } from "../hooks/useModelFamily";
 import { useSystemSelection } from "../hooks/useSystemSelection";
 import { useSystemsWithLocation } from "../hooks/useSystemsWithLocation";
@@ -32,11 +32,8 @@ export default function HeatingElectricity() {
   const { t } = useTranslation();
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [similarArea, setSimilarArea] = useState(true);
-  const [filterModel, setFilterModel] = useState<GridFilterModel>();
-  const columns = useMemo(
-    () => getBaseSystemColumns(t).filter(({ field }) => SYSTEM_FIELDS.has(field)),
-    [t],
-  );
+  const [filterModel, setFilterModel] = useActiveSystemFilter();
+  const columns = useMemo(() => getBaseSystemColumns(t), [t]);
 
   const systems = useSystemsWithLocation();
   const ownSystem = session && systems.data?.find((system) => system.user_id === session.user.id);
@@ -57,12 +54,7 @@ export default function HeatingElectricity() {
 
   const today = new Date().toISOString().slice(0, 10);
   const peers = useMemo(
-    () =>
-      applyGridFilterModel(
-        comparisonSystems,
-        filterModel ?? { items: [] },
-        createFilterValueResolver(columns),
-      ),
+    () => applyGridFilterModel(comparisonSystems, filterModel, createFilterValueResolver(columns)),
     [comparisonSystems, filterModel, columns],
   );
   const { ids, enabled } = useSystemSelection(systems.data ? peers : undefined);
@@ -164,7 +156,9 @@ export default function HeatingElectricity() {
         onFilterModelChange={setFilterModel}
         selectedRowId={selectedId}
         onSelectRow={(row) => setChosenId(row.heating_id)}
-        columnVisibilityModel={{ user_id: false }}
+        columnVisibilityModel={Object.fromEntries(
+          columns.map(({ field }) => [field, field !== "user_id" && SYSTEM_FIELDS.has(field)]),
+        )}
       />
     </PageLayout>
   );

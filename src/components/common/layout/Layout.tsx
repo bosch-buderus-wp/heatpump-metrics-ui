@@ -2,6 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { ChartSettingsProvider } from "../../../hooks/useChartSettings";
 import { useModelFamily } from "../../../hooks/useModelFamily";
 import { SystemConsumptionModeProvider } from "../../../hooks/useSystemConsumptionMode";
 import { familyPath } from "../../../lib/modelFamilies";
@@ -109,7 +110,7 @@ export function Layout({ children }: LayoutProps) {
           )}
           <main className="app-main">
             {isPublic && <ModelFamilySelector />}
-            {children}
+            <ChartSettingsProvider>{children}</ChartSettingsProvider>
           </main>
           <footer className="app-footer">
             <span>© {new Date().getFullYear()} Heatpump Metrics</span>
